@@ -40,9 +40,12 @@ claude/*
 !claude/commands/
 !claude/agents/
 !claude/skills/
+claude/skills/synced/
 !claude/hooks/
 
 acli/
 swiftpm/
 homebrew/trust.json
+
+1Password/
 
