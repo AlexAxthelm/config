@@ -12,8 +12,12 @@ source $XDG_CONFIG_HOME/shell/base-16-shell.sh
 
 source $XDG_CONFIG_HOME/shell/zsh/antidote.zsh
 
+# mise: activate per-project tool versions (interactive shells only; it hooks the prompt).
+# Guarded so a machine without mise yet won't error.
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
+
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f "$XDG_CONFIG_HOME/shell/zsh/p10k.zsh" ]] || source "$XDG_CONFIG_HOME/shell/zsh/p10k.zsh" 
 
-# Created by `pipx` on 2024-06-13 11:44:48
-export PATH="$PATH:/Users/aaxthelm/.local/bin"
