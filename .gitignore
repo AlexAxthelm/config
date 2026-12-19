@@ -41,6 +41,7 @@ claude/*
 !claude/agents/
 !claude/skills/
 claude/skills/synced/
+claude/skills/.trash/
 !claude/hooks/
 
 acli/
