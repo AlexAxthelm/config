@@ -42,12 +42,24 @@ if [ -x "$(command -v fnm)" ]; then
 fi
 
 export PATH="$XDG_DATA_HOME/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
+
+# mise shims for non-interactive shells (scripts, agents). Interactive shells also run the
+# full `mise activate zsh` in zshrc, which takes over from the shims there. Guarded so a
+# machine without mise yet won't error.
+if [ -x "$(command -v mise)" ]; then
+  eval "$(mise activate zsh --shims)"
+fi
 
 export PATH="/opt/homebrew/opt/openjdk@17/bin:$PATH"
 
 export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
 export PATH="$HOME/.gem/ruby/$(ruby --version | cut -d' ' -f2 | cut -d'.' -f1,2).0/bin:$PATH"
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+
+# Obsidian CLI (Settings → General → Command line interface). Mirrors what Obsidian's
+# own registration writes to ~/.zprofile, which these dotfiles don't use.
+[ -d "/Applications/Obsidian.app/Contents/MacOS" ] && export PATH="$PATH:/Applications/Obsidian.app/Contents/MacOS"
 
 export CLAUDE_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/claude"
 

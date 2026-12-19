@@ -6,3 +6,13 @@ vgm() {
     vim -p "${files[@]}"
   fi
 }
+
+codex-personal() {
+  local profile="$HOME/Documents/AlexAxthelm/codex-personal"
+  mkdir -p "$profile/codex-home" "$profile/user-data"
+
+  open -n -a "/Applications/ChatGPT.app" \
+    --env "CODEX_HOME=$profile/codex-home" \
+    --env "CODEX_ELECTRON_USER_DATA_PATH=$profile/user-data" \
+    --args --user-data-dir="$profile/user-data"
+}

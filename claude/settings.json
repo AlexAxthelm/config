@@ -58,5 +58,8 @@
         ]
       }
     ]
-  }
+  },
+  "skipWorkflowUsageWarning": true,
+  "agentPushNotifEnabled": true,
+  "theme": "auto"
 }
