@@ -44,6 +44,13 @@ fi
 export PATH="$XDG_DATA_HOME/bin:$PATH"
 export PATH="$HOME/.local/bin:$PATH"
 
+# mise shims for non-interactive shells (scripts, agents). Interactive shells also run the
+# full `mise activate zsh` in zshrc, which takes over from the shims there. Guarded so a
+# machine without mise yet won't error.
+if [ -x "$(command -v mise)" ]; then
+  eval "$(mise activate zsh --shims)"
+fi
+
 export PATH="/opt/homebrew/opt/openjdk@17/bin:$PATH"
 
 export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
