@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Keep Codex's agent permission profile in step with Workbench's projects.
+
+Codex permission profiles take absolute paths only, and a linked worktree keeps its git
+metadata in the main repo's .git, outside the workspace that Codex lets agents write. So this
+script writes a managed section of $CODEX_HOME/config.toml with:
+
+  - default_permissions = "alexaxthelm-agent" (top-level, before any table)
+  - [permissions.alexaxthelm-agent]: extends :workspace. For every known repo, its common .git
+    is writable, except config, hooks/, info/, modules/ and each worktree's config.worktree,
+    which stay read-only (writing a hook = running code outside the sandbox). Credential paths
+    are denied.
+  - [shell_environment_policy] set = bot git identity, no signing, no auto-maintenance.
+
+Repos come from `bench projects`, the session cwd (when run as a hook) and the repos already
+in the managed section. Run as a Codex SessionStart hook (codex/hooks.json) with --hook. It
+also works by hand: `mise x python@3.12 -- python3 -I ~/.config/codex/agent-permissions.py`.
+
+Everything outside the markers is left alone. The result is parsed with tomllib before it is
+written; if anything looks wrong, the file is left as it was.
+See ~/.config/docs/agent-workflow/plan.md.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+try:
+    import tomllib  # Python 3.11+
+except ModuleNotFoundError:  # never write a config we can't check
+    print("agent-permissions: needs Python 3.11+ (tomllib); run it via "
+          "`mise x python@3.12 -- python3 -I ...`. Config left unchanged.", file=sys.stderr)
+    sys.exit(0)
+from pathlib import Path
+
+PROFILE = "alexaxthelm-agent"
+BOT_NAME = "alexaxthelm-agent[bot]"
+BOT_EMAIL = "BOT_USER_ID_TBD+alexaxthelm-agent[bot]@users.noreply.github.com"
+DENY_READ = ["~/.ssh", "~/.config/gh", "~/.config/shell/exports_private.sh",
+             "~/.docker/config.json", "~/.netrc", "~/.Renviron"]
+ENV = {
+    "GIT_AUTHOR_NAME": BOT_NAME, "GIT_AUTHOR_EMAIL": BOT_EMAIL,
+    "GIT_COMMITTER_NAME": BOT_NAME, "GIT_COMMITTER_EMAIL": BOT_EMAIL,
+    "GIT_CONFIG_COUNT": "3",
+    "GIT_CONFIG_KEY_0": "commit.gpgsign", "GIT_CONFIG_VALUE_0": "false",
+    "GIT_CONFIG_KEY_1": "gc.auto", "GIT_CONFIG_VALUE_1": "0",
+    "GIT_CONFIG_KEY_2": "maintenance.auto", "GIT_CONFIG_VALUE_2": "false",
+}
+TOP = ("# >>> alexaxthelm-agent top (managed by ~/.config/codex/agent-permissions.py) >>>",
+       "# <<< alexaxthelm-agent top <<<")
+TABLES = ("# >>> alexaxthelm-agent tables (managed by ~/.config/codex/agent-permissions.py) >>>",
+          "# <<< alexaxthelm-agent tables <<<")
+REPO_LINE = "# repo: "
+
+
+def common_dir(path):
+    try:
+        out = subprocess.run(
+            ["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    d = out.stdout.strip()
+    return d if out.returncode == 0 and d.endswith(".git") and os.path.isdir(d) else None
+
+
+def bench_paths():
+    try:
+        out = subprocess.run(["bench", "projects"], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [line.rsplit("\t", 1)[-1].strip() for line in out.stdout.splitlines() if "\t" in line]
+
+
+def strip_block(text, markers):
+    start, end = (re.escape(m) for m in markers)
+    return re.sub(rf"\n?{start}\n.*?{end}\n?", "\n", text, flags=re.S)
+
+
+def q(s):
+    return json.dumps(s)  # a JSON string is a valid TOML basic string
+
+
+def render_tables(repos):
+    fs = {}
+    for c in repos:
+        fs[c] = "write"
+        for sub in ("config", "hooks", "info", "modules"):
+            fs[f"{c}/{sub}"] = "read"
+        wt = Path(c, "worktrees")
+        if wt.is_dir():
+            for w in sorted(wt.iterdir()):
+                # Explicit per-worktree entry: Codex's built-in read-only rule for the
+                # workspace's own .git beats the repo-wide grant above.
+                fs[str(w)] = "write"
+                fs[f"{w}/config.worktree"] = "read"
+    for p in DENY_READ:
+        fs[p] = "deny"
+    lines = [TABLES[0]]
+    lines += [REPO_LINE + c for c in repos]
+    lines += [f"[permissions.{q(PROFILE)}]", 'extends = ":workspace"', "",
+              f"[permissions.{q(PROFILE)}.filesystem]"]
+    lines += [f"{q(k)} = {q(v)}" for k, v in fs.items()]
+    lines += ["", "[shell_environment_policy.set]"]
+    lines += [f"{k} = {q(v)}" for k, v in ENV.items()]
+    lines.append(TABLES[1])
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    hook = "--hook" in sys.argv
+    home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+    cfg = home / "config.toml"
+    text = cfg.read_text() if cfg.exists() else ""
+
+    known = re.findall(rf"^{re.escape(REPO_LINE)}(.+)$", text, flags=re.M)
+    cwd = None
+    if hook:
+        try:
+            cwd = json.load(sys.stdin).get("cwd")
+        except (ValueError, AttributeError):
+            cwd = None
+    candidates = known + bench_paths() + ([cwd] if cwd else [])
+    repos = sorted({c for p in candidates if (c := common_dir(p))})
+    here = common_dir(cwd) if cwd else None
+
+    body = strip_block(strip_block(text, TOP), TABLES).strip("\n") + "\n"
+    if re.search(r"^\s*(default_permissions\s*=|\[shell_environment_policy)", body, flags=re.M):
+        print(f"agent-permissions: {cfg} already sets default_permissions or "
+              "shell_environment_policy outside the managed section; not changing it.", file=sys.stderr)
+        return 0
+    top = f'{TOP[0]}\ndefault_permissions = {q(PROFILE)}\n{TOP[1]}\n'
+    new = top + body + "\n" + render_tables(repos)
+
+    try:
+        tomllib.loads(new)
+    except tomllib.TOMLDecodeError as e:
+        print(f"agent-permissions: generated config does not parse ({e}); left unchanged.", file=sys.stderr)
+        return 0
+    if new != text:
+        tmp = cfg.with_suffix(".toml.agent-tmp")
+        tmp.write_text(new)
+        os.replace(tmp, cfg)
+    if hook and here and here not in known:
+        # SessionStart stdout reaches the model as context.
+        print(f"Note: commit permissions for {here} were just added to Codex's config. "
+              "If git commits are denied in this session, tell Alex to restart it.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

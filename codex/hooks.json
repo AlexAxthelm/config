@@ -1,0 +1,18 @@
+{
+  "description": "alexaxthelm agent workflow: keep the agent permission profile in step with Workbench projects (docs/agent-workflow/plan.md)",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/homebrew/bin/mise x python@3.12 -- python3 -I \"$HOME/.config/codex/agent-permissions.py\" --hook",
+            "statusMessage": "Updating agent git permissions",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
