@@ -14,3 +14,12 @@ ln -sf $PWD/shell/zsh/zshenv $HOME/.zshenv
 mkdir -p $HOME/.codex
 ln -sfn $PWD/agents/AGENTS.md $HOME/.codex/AGENTS.md
 ln -sfn $PWD/codex/hooks.json $HOME/.codex/hooks.json
+
+# Workbench's other Claude accounts keep their own config folder (Personal:
+# ~/.claude-personal-2, see ~/Library/Application Support/Bench/claude-accounts.json).
+# Share settings and instructions so every account gets the sandbox and bot identity.
+for d in $HOME/.claude-personal-2; do
+  [ -d "$d" ] || continue
+  ln -sfn $PWD/claude/settings.json "$d/settings.json"
+  ln -sfn $PWD/claude/CLAUDE.md "$d/CLAUDE.md"
+done
