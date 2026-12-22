@@ -24,6 +24,7 @@
       "bench show *",
       "bench sessions",
       "bench sessions *",
+      "bench page *",
       "bench agent *",
       "docker *"
     ],
