@@ -36,7 +36,7 @@ from pathlib import Path
 
 PROFILE = "alexaxthelm-agent"
 BOT_NAME = "alexaxthelm-agent[bot]"
-BOT_EMAIL = "BOT_USER_ID_TBD+alexaxthelm-agent[bot]@users.noreply.github.com"
+BOT_EMAIL = "372261628+alexaxthelm-agent[bot]@users.noreply.github.com"
 DENY_READ = ["~/.ssh", "~/.config/gh", "~/.config/shell/exports_private.sh",
              "~/.docker/config.json", "~/.netrc", "~/.Renviron"]
 ENV = {

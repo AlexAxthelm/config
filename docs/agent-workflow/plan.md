@@ -144,7 +144,7 @@ Claude adapter: **implemented and tested** in a throwaway repo
   A real Claude session's direct `git commit` passed the guard with the bot identity.
 
 Remaining for Phase 1:
-- [ ] Alex creates the GitHub App; then replace `BOT_USER_ID_TBD` with the bot user id.
+- [ ] Alex creates the GitHub App; then replace `372261628` with the bot user id.
 - [x] `GITHUB_TOKEN`: Alex's fine-grained token, said to be read-only, so it stays as the agents' read credential for repos the App can't see. Alex to confirm its permissions at github.com/settings/personal-access-tokens.
 - [x] Codex adapter: implemented and tested with option (a) plus a self-updating SessionStart hook.
   - `codex/agent-permissions.py` writes a managed section of `~/.codex/config.toml`:
