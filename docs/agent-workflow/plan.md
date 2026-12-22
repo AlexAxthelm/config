@@ -355,3 +355,13 @@ loading all still need tests; current evidence covers ordinary commits only.
   login before choosing.
 - Workbench's own PR lookups need a GitHub credential that is visible to the app, not to agent
   shells. That is unresolved.
+
+## Live testing findings (from 2026-12-22)
+
+- **`bench` fails in the Claude sandbox.** The bench CLI writes request files to
+  `~/Library/Application Support/Bench/requests/`, which the sandbox refuses ("Operation not
+  permitted"). Fix: `sandbox.excludedCommands: ["bench *"]`, so `bench` runs outside the
+  sandbox. It is Workbench's own CLI, and the worst it can do is start or message agents.
+  Codex probably needs a matching write entry in the generated profile; not yet confirmed.
+- **`**/.claude/.cc-writes/` appeared in `git/ignore`,** probably added by Claude Code itself.
+  Harmless; Alex's call whether to commit it.

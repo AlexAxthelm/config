@@ -4,6 +4,9 @@
     "autoAllowBashIfSandboxed": true,
     "allowUnsandboxedCommands": false,
     "failIfUnavailable": true,
+    "excludedCommands": [
+      "bench *"
+    ],
     "network": {
       "allowedDomains": [
         "github.com",
