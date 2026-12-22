@@ -37,8 +37,11 @@ from pathlib import Path
 PROFILE = "alexaxthelm-agent"
 BOT_NAME = "alexaxthelm-agent[bot]"
 BOT_EMAIL = "372261628+alexaxthelm-agent[bot]@users.noreply.github.com"
+# Fallback deny list; normally extended from Claude's settings (see claude_sandbox()).
 DENY_READ = ["~/.ssh", "~/.config/gh", "~/.config/shell/exports_private.sh",
              "~/.docker/config.json", "~/.netrc", "~/.Renviron"]
+CLAUDE_SETTINGS = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".config" / "claude"),
+                       "settings.json")
 ENV = {
     "GIT_AUTHOR_NAME": BOT_NAME, "GIT_AUTHOR_EMAIL": BOT_EMAIL,
     "GIT_COMMITTER_NAME": BOT_NAME, "GIT_COMMITTER_EMAIL": BOT_EMAIL,
@@ -73,6 +76,18 @@ def bench_paths():
     return [line.rsplit("\t", 1)[-1].strip() for line in out.stdout.splitlines() if "\t" in line]
 
 
+def claude_sandbox():
+    """Claude's settings are the single source for the network allowlist and credential
+    paths: return (allowed domains, deny-read paths), or ([], DENY_READ) if unreadable."""
+    try:
+        sb = json.loads(CLAUDE_SETTINGS.read_text()).get("sandbox", {})
+    except (OSError, ValueError):
+        return [], DENY_READ
+    domains = sb.get("network", {}).get("allowedDomains", [])
+    deny = sb.get("filesystem", {}).get("denyRead", [])
+    return domains, list(dict.fromkeys(DENY_READ + deny))
+
+
 def strip_block(text, markers):
     start, end = (re.escape(m) for m in markers)
     return re.sub(rf"\n?{start}\n.*?{end}\n?", "\n", text, flags=re.S)
@@ -95,13 +110,21 @@ def render_tables(repos):
                 # workspace's own .git beats the repo-wide grant above.
                 fs[str(w)] = "write"
                 fs[f"{w}/config.worktree"] = "read"
-    for p in DENY_READ:
+    domains, deny_read = claude_sandbox()
+    for p in deny_read:
         fs[p] = "deny"
     lines = [TABLES[0]]
     lines += [REPO_LINE + c for c in repos]
     lines += [f"[permissions.{q(PROFILE)}]", 'extends = ":workspace"', "",
               f"[permissions.{q(PROFILE)}.filesystem]"]
     lines += [f"{q(k)} = {q(v)}" for k, v in fs.items()]
+    # Network: on, local servers allowed, domains copied from Claude's allowlist.
+    # `codex sandbox` did not enforce the domain list in testing (2026-12-22); check whether a
+    # real session does (docs/agent-workflow/plan.md).
+    lines += ["", f"[permissions.{q(PROFILE)}.network]", "enabled = true", "allow_local_binding = true"]
+    if domains:
+        lines += ["", f"[permissions.{q(PROFILE)}.network.domains]"]
+        lines += [f"{q(d)} = \"allow\"" for d in domains]
     lines += ["", "[shell_environment_policy.set]"]
     lines += [f"{k} = {q(v)}" for k, v in ENV.items()]
     lines.append(TABLES[1])
