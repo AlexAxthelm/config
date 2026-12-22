@@ -363,5 +363,16 @@ loading all still need tests; current evidence covers ordinary commits only.
   permitted"). Fix: `sandbox.excludedCommands: ["bench *"]`, so `bench` runs outside the
   sandbox. It is Workbench's own CLI, and the worst it can do is start or message agents.
   Codex probably needs a matching write entry in the generated profile; not yet confirmed.
+  Confirmed live: the exclusion matches **plain** `bench ...` commands only. With a pipe,
+  a redirect (`< brief.md`) or command substitution (`"$(cat f)"`) in the command, it runs
+  sandboxed and fails. Pass prompts as one literal argument.
+- **Local ports** (`allowLocalBinding`) and **docker** (`excludedCommands`) were added after
+  the first stitchmas run: Vite failed with `listen EPERM`, and docker compose couldn't reach
+  the socket.
+- **Codex: confirmed** that config loads before the SessionStart hook, so the first session in a
+  new worktree can't commit until restarted. Testing a grant for `C/worktrees` given in advance.
+- **Codex: network is off** in the profile (`:workspace` default), so npm installs and tests
+  failed. Plan: enable it with Claude's `allowedDomains` as the single source, read by the
+  generator.
 - **`**/.claude/.cc-writes/` appeared in `git/ignore`,** probably added by Claude Code itself.
   Harmless; Alex's call whether to commit it.
