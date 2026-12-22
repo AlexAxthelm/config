@@ -401,3 +401,7 @@ loading all still need tests; current evidence covers ordinary commits only.
     `NO_PROXY` (localhost and private ranges), npm, pip, Docker and Bundler variables. The
     generator now writes the feature flag. It leaves a `[features]` table that's already
     outside the managed section alone, and warns if that table lacks the flag.
+  - **Live check (stitchmas2, after one restart):** npm registry and GitHub 200; `example.com`
+    403 `x-proxy-error: blocked-by-allowlist`; `npm ci`, `npm test` (556 passed) and
+    `npm run build` pass; a dev server on 127.0.0.1:3001 answers. Codex now matches Claude:
+    allowlisted network, local ports, npm cache.
