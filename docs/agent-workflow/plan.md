@@ -376,3 +376,13 @@ loading all still need tests; current evidence covers ordinary commits only.
   generator.
 - **`**/.claude/.cc-writes/` appeared in `git/ignore`,** probably added by Claude Code itself.
   Harmless; Alex's call whether to commit it.
+- **Codex tests (0.179.0, run by Alex outside any sandbox):**
+  - **Pre-granting `<C>/worktrees` = write does NOT work.** A worktree created later still can't
+    write its own `index.lock`, because the built-in protection of the workspace's own `.git`
+    wins. So the first Codex session in a new worktree needs a restart. Shared config, hooks
+    and `config.worktree` stayed denied.
+  - **Network:** a `[permissions.<p>.network.domains]` table (`"host" = "allow"`) parses, but a
+    list form is rejected. With `enabled = true`, `example.com` was still reachable, so the
+    allowlist wasn't enforced in the default mode. `allow_local_binding = true` works. The
+    binary has `network.mode` = `limited` | `full`; testing whether `limited` enforces domains
+    (codex-tests-2.sh).
