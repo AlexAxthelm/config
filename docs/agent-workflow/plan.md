@@ -394,3 +394,10 @@ loading all still need tests; current evidence covers ordinary commits only.
   - The generator now turns the network on with local binding, and copies `allowedDomains` and
     `denyRead` from Claude's settings (single source). To check in a real Codex session:
     `curl -sI https://example.com` should fail if the allowlist is enforced.
+  - **Round 3 (codex-tests-3.sh):** the domain list is enforced only with
+    `[features] network_proxy = true`. With it on, allowed hosts work, `example.com` is
+    blocked, and no domains at all means everything is blocked. Without
+    `allow_local_binding = true`, binding a local port fails. The proxy sets `http_proxy`,
+    `NO_PROXY` (localhost and private ranges), npm, pip, Docker and Bundler variables. The
+    generator now writes the feature flag. It leaves a `[features]` table that's already
+    outside the managed section alone, and warns if that table lacks the flag.

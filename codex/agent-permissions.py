@@ -10,6 +10,8 @@ script writes a managed section of $CODEX_HOME/config.toml with:
     is writable, except config, hooks/, info/, modules/ and each worktree's config.worktree,
     which stay read-only (writing a hook = running code outside the sandbox). Credential paths
     are denied.
+  - Network on, local servers allowed, domains copied from Claude's allowlist, enforced by
+    Codex's network proxy ([features] network_proxy = true; without it the list is ignored).
   - [shell_environment_policy] set = bot git identity, no signing, no auto-maintenance.
 
 Repos come from `bench projects`, the session cwd (when run as a hook) and the repos already
@@ -97,7 +99,7 @@ def q(s):
     return json.dumps(s)  # a JSON string is a valid TOML basic string
 
 
-def render_tables(repos):
+def render_tables(repos, features=True):
     fs = {}
     for c in repos:
         fs[c] = "write"
@@ -120,13 +122,14 @@ def render_tables(repos):
     lines += [f"[permissions.{q(PROFILE)}]", 'extends = ":workspace"', "",
               f"[permissions.{q(PROFILE)}.filesystem]"]
     lines += [f"{q(k)} = {q(v)}" for k, v in fs.items()]
-    # Network: on, local servers allowed, domains copied from Claude's allowlist.
-    # `codex sandbox` did not enforce the domain list in testing (2026-12-22); check whether a
-    # real session does (docs/agent-workflow/plan.md).
+    # Network: on, local servers allowed, domains copied from Claude's allowlist. The list is
+    # only enforced with the network proxy feature on (tested 2026-12-22, plan.md).
     lines += ["", f"[permissions.{q(PROFILE)}.network]", "enabled = true", "allow_local_binding = true"]
     if domains:
         lines += ["", f"[permissions.{q(PROFILE)}.network.domains]"]
         lines += [f"{q(d)} = \"allow\"" for d in domains]
+    if features:
+        lines += ["", "[features]", "network_proxy = true"]
     lines += ["", "[shell_environment_policy.set]"]
     lines += [f"{k} = {q(v)}" for k, v in ENV.items()]
     lines.append(TABLES[1])
@@ -156,7 +159,12 @@ def main():
               "shell_environment_policy outside the managed section; not changing it.", file=sys.stderr)
         return 0
     top = f'{TOP[0]}\ndefault_permissions = {q(PROFILE)}\n{TOP[1]}\n'
-    new = top + body + "\n" + render_tables(repos)
+    # A second [features] table would break the file, so leave the user's alone.
+    own_features = re.search(r"^\s*\[features\]", body, flags=re.M)
+    if own_features and not re.search(r"^\s*network_proxy\s*=\s*true", body, flags=re.M):
+        print(f"agent-permissions: {cfg} has its own [features] table; add network_proxy = true "
+              "to it, or Codex will not enforce the network allowlist.", file=sys.stderr)
+    new = top + body + "\n" + render_tables(repos, features=not own_features)
 
     try:
         tomllib.loads(new)
