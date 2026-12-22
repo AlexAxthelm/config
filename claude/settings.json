@@ -45,6 +45,9 @@
       ]
     },
     "filesystem": {
+      "allowWrite": [
+        "~/.npm"
+      ],
       "denyRead": [
         "~/.ssh",
         "~/.config/gh",
