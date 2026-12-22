@@ -77,15 +77,15 @@ def bench_paths():
 
 
 def claude_sandbox():
-    """Claude's settings are the single source for the network allowlist and credential
-    paths: return (allowed domains, deny-read paths), or ([], DENY_READ) if unreadable."""
+    """Claude's settings are the single source for the network allowlist, extra writable
+    paths and credential paths: return (domains, allow-write, deny-read)."""
     try:
         sb = json.loads(CLAUDE_SETTINGS.read_text()).get("sandbox", {})
     except (OSError, ValueError):
-        return [], DENY_READ
+        return [], [], DENY_READ
+    fsb = sb.get("filesystem", {})
     domains = sb.get("network", {}).get("allowedDomains", [])
-    deny = sb.get("filesystem", {}).get("denyRead", [])
-    return domains, list(dict.fromkeys(DENY_READ + deny))
+    return domains, fsb.get("allowWrite", []), list(dict.fromkeys(DENY_READ + fsb.get("denyRead", [])))
 
 
 def strip_block(text, markers):
@@ -110,7 +110,9 @@ def render_tables(repos):
                 # workspace's own .git beats the repo-wide grant above.
                 fs[str(w)] = "write"
                 fs[f"{w}/config.worktree"] = "read"
-    domains, deny_read = claude_sandbox()
+    domains, allow_write, deny_read = claude_sandbox()
+    for p in allow_write:  # e.g. ~/.npm for the npm cache
+        fs[p] = "write"
     for p in deny_read:
         fs[p] = "deny"
     lines = [TABLES[0]]
