@@ -47,3 +47,6 @@ homebrew/trust.json
 
 1Password/
 
+
+# 1Password CLI config and shell-plugin item references
+op/
