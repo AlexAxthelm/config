@@ -135,7 +135,7 @@ def render_tables(repos):
 
 def main():
     hook = "--hook" in sys.argv
-    home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     cfg = home / "config.toml"
     text = cfg.read_text() if cfg.exists() else ""
 
