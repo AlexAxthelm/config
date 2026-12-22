@@ -39,6 +39,7 @@ BOT_NAME = "alexaxthelm-agent[bot]"
 BOT_EMAIL = "372261628+alexaxthelm-agent[bot]@users.noreply.github.com"
 DENY_READ = ["~/.ssh", "~/.config/gh", "~/.config/shell/exports_private.sh",
              "~/.docker/config.json", "~/.netrc", "~/.Renviron"]
+BENCH_REQUESTS = "~/Library/Application Support/Bench/requests"
 ENV = {
     "GIT_AUTHOR_NAME": BOT_NAME, "GIT_AUTHOR_EMAIL": BOT_EMAIL,
     "GIT_COMMITTER_NAME": BOT_NAME, "GIT_COMMITTER_EMAIL": BOT_EMAIL,
@@ -95,6 +96,8 @@ def render_tables(repos):
                 # workspace's own .git beats the repo-wide grant above.
                 fs[str(w)] = "write"
                 fs[f"{w}/config.worktree"] = "read"
+    # Workbench's bench CLI talks to the app through request files in this folder.
+    fs[BENCH_REQUESTS] = "write"
     for p in DENY_READ:
         fs[p] = "deny"
     lines = [TABLES[0]]
