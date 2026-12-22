@@ -8,6 +8,11 @@ fi
 
 source $XDG_CONFIG_HOME/shell/alias.sh
 source $XDG_CONFIG_HOME/shell/functions.sh
+# 1Password shell plugins (gh asks for Touch ID). Not in agent shells: their gh must not
+# reach Alex's token, and an agent shouldn't be able to pop Touch ID prompts.
+if [[ -z "$CLAUDECODE$CODEX_SANDBOX$CODEX_THREAD_ID" && -f "$XDG_CONFIG_HOME/op/plugins.sh" ]]; then
+  source "$XDG_CONFIG_HOME/op/plugins.sh"
+fi
 source $XDG_CONFIG_HOME/shell/base-16-shell.sh
 
 source $XDG_CONFIG_HOME/shell/zsh/antidote.zsh
