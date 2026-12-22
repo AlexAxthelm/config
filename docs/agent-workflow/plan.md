@@ -386,3 +386,11 @@ loading all still need tests; current evidence covers ordinary commits only.
     allowlist wasn't enforced in the default mode. `allow_local_binding = true` works. The
     binary has `network.mode` = `limited` | `full`; testing whether `limited` enforces domains
     (codex-tests-2.sh).
+  - **Round 2:** `mode = "limited"` / `"full"` and an explicit `"example.com" = "deny"` changed
+    nothing; `example.com` was reachable every time. So `codex sandbox` probably doesn't start
+    the network proxy at all, and enforcement can only be checked in a real session.
+  - **Decision (Alex):** accept one restart per new Codex worktree. A Workbench pre-launch hook
+    is the fallback if that gets annoying.
+  - The generator now turns the network on with local binding, and copies `allowedDomains` and
+    `denyRead` from Claude's settings (single source). To check in a real Codex session:
+    `curl -sI https://example.com` should fail if the allowlist is enforced.
