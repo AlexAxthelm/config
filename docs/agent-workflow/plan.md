@@ -418,6 +418,13 @@ for agent tabs.
   **Decided 2026-12-24: turn it on.** Deny list extended first (Group Containers, which
   holds 1Password's socket and Office data, plus Containers, Messages, Mail, Safari,
   Cookies). Then FDA, then the credential check plus "can't read ~/Library/Messages".
+  **Check with FDA on (same day):** the six denied folders, `~/.ssh`, both SSH agent sockets
+  and `op` stayed blocked. But other protected data became readable to sandboxed commands:
+  AddressBook, CallHistoryDB, Reminders, Knowledge, Biome, Suggestions, Accounts,
+  IdentityServices, HomeKit, Photos library, Keychains folder (directory listing only; nothing
+  inside was read). A per-folder deny list can't keep up, so all of `~/Library` is denied,
+  with read carve-outs for tool folders: Caches, Developer, Fonts, Python, R. The Codex
+  generator copies `allowRead` as `"read"` entries.
 - **Phase 3 key custody:** the App private key must be reachable by the token minter but not
   by agents. 1Password via `op` needs Workbench Full Disk Access when the minter runs under
   Workbench (hooks included); the Keychain is readable from Claude's sandbox. Decide this

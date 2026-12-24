@@ -64,12 +64,14 @@
         "~/.codex/auth.json",
         "~/.netrc",
         "~/.Renviron",
-        "~/Library/Group Containers",
-        "~/Library/Containers",
-        "~/Library/Messages",
-        "~/Library/Mail",
-        "~/Library/Safari",
-        "~/Library/Cookies"
+        "~/Library"
+      ],
+      "allowRead": [
+        "~/Library/Caches",
+        "~/Library/Developer",
+        "~/Library/Fonts",
+        "~/Library/Python",
+        "~/Library/R"
       ]
     }
   },
