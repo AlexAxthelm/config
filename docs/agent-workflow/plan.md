@@ -407,6 +407,22 @@ so they fail:
 For the Workbench fork's app-side policy: `icon` and `base` belong with `run` as blocked
 for agent tabs.
 
+## Phase 3 design (2026-12-24)
+
+- **Option A, agent-run:** `agent-token` (agents/bin, linked into ~/.local/bin) reads the App
+  key from 1Password (`op read`, Touch ID; `op signout` afterwards so each run asks), signs
+  a JWT with openssl, and creates an installation token for named AlexAxthelm repos with
+  contents + pull_requests write (no workflows). Saved per repo under
+  `~/.local/state/agent-tokens/AlexAxthelm/` (0600). Claude agents run it via
+  `excludedCommands` (needs Workbench Full Disk Access for `op`); Codex asks Alex.
+- **Agent git:** `credential.https://github.com.helper` reset, then `agent`
+  (git-credential-agent, per repo path, refuses expired tokens); AlexAxthelm SSH remotes
+  rewritten to HTTPS; `GIT_TERMINAL_PROMPT=0`. RMI stays on SSH, which agents can't reach.
+- Rejected: a login helper (not tied to anything), a Workbench feature (Alex won't maintain a
+  fork), a Claude hook (Claude only).
+- **Open:** work-repo pushes by agents via Alex's SSH key (the earlier plan) are not possible
+  now that agents can't reach 1Password; AGENTS.md still says agents may push work branches.
+
 ## Open questions
 
 - **Workbench and Full Disk Access (revisit later):** without it, `op` can't reach the app.
