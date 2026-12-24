@@ -366,6 +366,21 @@ loading all still need tests; current evidence covers ordinary commits only.
 - **RMI:** the App will probably never be installed on RMI's org. Agents keep the read token
   for RMI repos. Phase 3 bot publishing is for personal repos only; RMI pushes stay Alex's.
 
+### Agent-session check (2026-12-24, Claude sandbox)
+
+- `~/.ssh`: not readable. `ssh-add -l` on the default and the 1Password socket: "Operation not
+  permitted". `ssh git@github.com`: no DNS (network goes through the proxy only). No prompt.
+- `op whoami`: "no account found"; `op plugin run -- gh`: needs app integration. The sandbox
+  blocks `op` from reaching the 1Password app. Workbench says that may be macOS (Workbench
+  lacks Full Disk Access) rather than our sandbox, so rerun this check if Workbench ever gets
+  Full Disk Access.
+- `gh` in agent shells is the plain binary (the plugin function isn't loaded). No `gh` login
+  in the Keychain. `GITHUB_TOKEN` is the RMI read token, and works with `curl`.
+- **Found:** `gh` itself fails in the Claude sandbox with `x509: OSStatus -26276` (Go asks
+  macOS's trust service to check certificates, and the sandbox blocks it). `SSL_CERT_FILE`
+  doesn't help. Agents can use `curl` with the token or `bench pr` instead. Not caused by
+  Phase 2. Codex not checked yet.
+
 ## Open questions
 
 - Codex's validated profile: `/private/tmp/codex-agent-policy.8JoVWC/validated-agent-worktree.toml`
