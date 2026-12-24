@@ -24,6 +24,10 @@ identity, signing, or credential config, and don't look for ways around them.
 - **Personal repos (owner `AlexAxthelm`):** push or open a PR only when I ask. Draft or
   ready-for-review as fits; use draft when unsure. Once I've asked for a PR, later pushes to
   that PR's branch are fine; let CI run between them.
+  - How: pushing needs a bot token, valid for an hour. If you can run `agent-token` (plainly,
+    in the repo), do; it asks me for Touch ID, and that is my go-ahead. Otherwise ask me to run
+    it. Then `git push` works. For the PR, call the GitHub API with the token on the first
+    line of `~/.local/state/agent-tokens/AlexAxthelm/<repo>`. If it's missing or expired, ask.
 - **Work repos (everything else):** push a branch when I ask. My Touch ID approval is part of
   that push. Never open PRs on work repos; I do that.
 - Never merge, approve, or release anything.
