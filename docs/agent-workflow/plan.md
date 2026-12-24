@@ -425,6 +425,11 @@ for agent tabs.
   inside was read). A per-folder deny list can't keep up, so all of `~/Library` is denied,
   with read carve-outs for tool folders: Caches, Developer, Fonts, Python, R. The Codex
   generator copies `allowRead` as `"read"` entries.
+  **Rechecked after the Library deny:** my session, Claude (stitchmas) and Codex
+  (stitchmas2) all show the protected folders, Preferences, Keychains, Chrome data, the
+  1Password socket and `op` blocked; Caches readable. stitchmas tests (561 under Claude,
+  556 under Codex) and build pass. The Photos library (`~/Pictures`) was still readable;
+  denied separately. Claude's auto-mode check also refused the 1Password socket probe.
 - **Phase 3 key custody:** the App private key must be reachable by the token minter but not
   by agents. 1Password via `op` needs Workbench Full Disk Access when the minter runs under
   Workbench (hooks included); the Keychain is readable from Claude's sandbox. Decide this
