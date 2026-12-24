@@ -380,6 +380,10 @@ loading all still need tests; current evidence covers ordinary commits only.
   macOS's trust service to check certificates, and the sandbox blocks it). `SSL_CERT_FILE`
   doesn't help. Agents can use `curl` with the token or `bench pr` instead. Not caused by
   Phase 2. Codex not checked yet.
+- **Alex's side (same day):** plaintext `~/.ssh/id_ed25519` deleted; `ssh -T` still works
+  through 1Password with Touch ID. A signed empty commit on stitchmas2 shows **Verified**;
+  one prompt for the signature and one for the push. Remaining: plaintext credential sweep
+  (deferred) and the Codex agent-session check.
 
 ## Open questions
 
