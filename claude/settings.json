@@ -64,7 +64,8 @@
         "~/.codex/auth.json",
         "~/.netrc",
         "~/.Renviron",
-        "~/Library"
+        "~/Library",
+        "~/Pictures/Photos Library.photoslibrary"
       ],
       "allowRead": [
         "~/Library/Caches",
