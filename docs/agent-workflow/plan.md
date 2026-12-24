@@ -409,9 +409,10 @@ for agent tabs.
 
 ## Open questions
 
-- **Workbench and Full Disk Access (revisit later):** without it, Workbench's Push/PR buttons
-  probably can't reach 1Password's SSH agent (inferred; the button does nothing), and `op`
-  can't reach the app. Kept off for now: with it, only the sandboxes would stand between
+- **Workbench and Full Disk Access (revisit later):** without it, `op` can't reach the app.
+  (Correction, from Workbench's source: the Push/Commit/PR buttons don't run git. They type
+  a prompt into the project's agent tab, so a push from the button is an *agent* push and
+  fails in the sandbox like any other until Phase 3. FDA doesn't change that.) Kept off for now: with it, only the sandboxes would stand between
   agents and 1Password, and `bench open`/`page` would reach TCC-protected folders. If it is
   turned on: first deny 1Password's group container to agents, then rerun the credential
   check in Claude and Codex.
