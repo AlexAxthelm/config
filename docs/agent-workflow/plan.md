@@ -409,6 +409,17 @@ for agent tabs.
 
 ## Open questions
 
+- **Workbench and Full Disk Access (revisit later):** without it, Workbench's Push/PR buttons
+  probably can't reach 1Password's SSH agent (inferred; the button does nothing), and `op`
+  can't reach the app. Kept off for now: with it, only the sandboxes would stand between
+  agents and 1Password, and `bench open`/`page` would reach TCC-protected folders. If it is
+  turned on: first deny 1Password's group container to agents, then rerun the credential
+  check in Claude and Codex.
+- **Phase 3 key custody:** the App private key must be reachable by the token minter but not
+  by agents. 1Password via `op` needs Workbench Full Disk Access when the minter runs under
+  Workbench (hooks included); the Keychain is readable from Claude's sandbox. Decide this
+  first.
+
 - Codex's validated profile: `/private/tmp/codex-agent-policy.8JoVWC/validated-agent-worktree.toml`
   (equivalent to the tested inline overrides; loading it from a config file is untested).
 - Alex's own `gh`: 1Password shell plugin (Touch ID) vs plain `gh auth login`. The Keychain
