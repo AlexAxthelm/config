@@ -383,7 +383,14 @@ loading all still need tests; current evidence covers ordinary commits only.
 - **Alex's side (same day):** plaintext `~/.ssh/id_ed25519` deleted; `ssh -T` still works
   through 1Password with Touch ID. A signed empty commit on stitchmas2 shows **Verified**;
   one prompt for the signature and one for the push. Remaining: plaintext credential sweep
-  (deferred) and the Codex agent-session check.
+  (deferred).
+- **Same check in live stitchmas sessions:** Claude (auto mode) and Codex both: `~/.ssh`
+  hidden, both SSH agent sockets "Operation not permitted", no DNS for ssh, `op` finds no
+  account, `gh` is the plain binary, `GITHUB_TOKEN` is the RMI read token (authenticated rate
+  limit 5000; `RMI/stitch` is public, so a 200 there proves nothing alone). Claude's auto-mode
+  check also refused the 1Password socket and `op plugin run` outright. `gh` works under
+  Codex (its proxy path doesn't hit the trust-service block) and fails under Claude
+  (`OSStatus -26276`).
 
 ## Open questions
 
