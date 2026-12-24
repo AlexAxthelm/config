@@ -415,6 +415,9 @@ for agent tabs.
   agents and 1Password, and `bench open`/`page` would reach TCC-protected folders. If it is
   turned on: first deny 1Password's group container to agents, then rerun the credential
   check in Claude and Codex.
+  **Decided 2026-12-24: turn it on.** Deny list extended first (Group Containers, which
+  holds 1Password's socket and Office data, plus Containers, Messages, Mail, Safari,
+  Cookies). Then FDA, then the credential check plus "can't read ~/Library/Messages".
 - **Phase 3 key custody:** the App private key must be reachable by the token minter but not
   by agents. 1Password via `op` needs Workbench Full Disk Access when the minter runs under
   Workbench (hooks included); the Keychain is readable from Claude's sandbox. Decide this

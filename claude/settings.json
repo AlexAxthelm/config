@@ -63,7 +63,13 @@
         "~/.docker/config.json",
         "~/.codex/auth.json",
         "~/.netrc",
-        "~/.Renviron"
+        "~/.Renviron",
+        "~/Library/Group Containers",
+        "~/Library/Containers",
+        "~/Library/Messages",
+        "~/Library/Mail",
+        "~/Library/Safari",
+        "~/Library/Cookies"
       ]
     }
   },
