@@ -360,6 +360,9 @@ loading all still need tests; current evidence covers ordinary commits only.
   in `exports_private.sh` as the agents' GitHub read credential, on purpose. Reads show up as
   Alex in GitHub's logs but leave no mark on PRs or commits. Any agent could copy it, so keep
   it read-only, scoped and short-lived.
+  It is `ghcli-RMI-MBA`: owner RMI org, all RMI repos, read-only, no org permissions,
+  expires 2027-12-17. Agents have no token for personal repos (public reads still work
+  without one) until Phase 3.
 - **RMI:** the App will probably never be installed on RMI's org. Agents keep the read token
   for RMI repos. Phase 3 bot publishing is for personal repos only; RMI pushes stay Alex's.
 
