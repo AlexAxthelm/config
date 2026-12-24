@@ -23,3 +23,10 @@ for d in $HOME/.claude-personal-2; do
   ln -sfn $PWD/claude/settings.json "$d/settings.json"
   ln -sfn $PWD/claude/CLAUDE.md "$d/CLAUDE.md"
 done
+
+# Agent publishing helpers (Phase 3): agent-token mints the bot's short-lived GitHub token;
+# git-credential-agent hands it to git in agent sessions.
+mkdir -p $HOME/.local/bin
+for f in agent-token git-credential-agent; do
+  ln -sfn $PWD/agents/bin/$f $HOME/.local/bin/$f
+done
