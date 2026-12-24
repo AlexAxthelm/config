@@ -392,6 +392,21 @@ loading all still need tests; current evidence covers ordinary commits only.
   Codex (its proxy path doesn't hit the trust-service block) and fails under Claude
   (`OSStatus -26276`).
 
+## New bench commands (2026-12-24)
+
+Allowed out of the sandbox for Claude: `shortcuts`, `stop`, `artifact`, `resume`, `remove`
+(Workbench refuses when work is uncommitted or unpushed), `schedule list`. Left sandboxed,
+so they fail:
+- `schedule` (create/run/resume): keeps starting agents unattended; persistence for a
+  prompt-injected agent. Alex creates automations.
+- `add`: the Codex generator grants `.git` write to every Workbench project.
+- `base`: an agent could hide its own changes from the review diff.
+- `icon`: Workbench copies any file into the project outside the sandbox; a file-read escape
+  unless it only accepts images (untested).
+- `tailscale-port`, `rename`, `pin`, `unpin`: no agent use.
+For the Workbench fork's app-side policy: `icon` and `base` belong with `run` as blocked
+for agent tabs.
+
 ## Open questions
 
 - Codex's validated profile: `/private/tmp/codex-agent-policy.8JoVWC/validated-agent-worktree.toml`

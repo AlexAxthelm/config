@@ -26,6 +26,13 @@
       "bench sessions *",
       "bench page *",
       "bench agent *",
+      "bench shortcuts",
+      "bench shortcuts *",
+      "bench stop *",
+      "bench artifact *",
+      "bench resume *",
+      "bench remove *",
+      "bench schedule list",
       "docker *"
     ],
     "network": {
