@@ -346,6 +346,23 @@ loading all still need tests; current evidence covers ordinary commits only.
    - a new agent tool (for example Antigravity) still gets nothing by default.
    Each tool still needs its own adapter (instructions, sandbox and env).
 
+## Phase 2 decisions (2026-12-24)
+
+- **SSH:** `id_ed25519` (GitHub key 156704468, used for personal and RMI repos) is in
+  1Password. Approval is per request (Touch ID every time). `~/.ssh/config` is only
+  `Host *` → `IdentityAgent` the 1Password socket. Push and fetch prompt; confirmed.
+- **Signing:** all of Alex's commits, SSH format, via `op-ssh-sign` (`git/config`). Agent
+  sessions override `commit.gpgsign=false` through `GIT_CONFIG_*`.
+- **Alex's `gh`:** 1Password shell plugin with a new token of its own. The plugin is loaded
+  in `zshrc` only outside agent shells (`CLAUDECODE`, `CODEX_SANDBOX`, `CODEX_THREAD_ID`).
+  `gh auth logout` found no stored login, so nothing sits in the Keychain.
+- **Agents' read token (changes Resolved 5 for now):** the existing fine-grained token stays
+  in `exports_private.sh` as the agents' GitHub read credential, on purpose. Reads show up as
+  Alex in GitHub's logs but leave no mark on PRs or commits. Any agent could copy it, so keep
+  it read-only, scoped and short-lived.
+- **RMI:** the App will probably never be installed on RMI's org. Agents keep the read token
+  for RMI repos. Phase 3 bot publishing is for personal repos only; RMI pushes stay Alex's.
+
 ## Open questions
 
 - Codex's validated profile: `/private/tmp/codex-agent-policy.8JoVWC/validated-agent-worktree.toml`
