@@ -7,6 +7,8 @@
 # is the policy: it checks the arguments, then runs the real tool with them as a list,
 # never through a shell. Agents must not be able to edit this file (Claude's denyWrite,
 # Codex "read"). Codex can't use it: it can't run anything outside its sandbox.
+# Pages Workbench shows (localhost, artifacts) run their JavaScript outside the network
+# filter; that's a known gap, documented in internals.md.
 # See docs/agents/internals.md.
 set -euo pipefail
 
@@ -14,29 +16,31 @@ BENCH=/Applications/Workbench.app/Contents/Resources/bench-cli/bench
 
 die() { printf 'agent-safe: %s\n' "$*" >&2; exit 2; }
 
-# A file Workbench may show must exist and resolve inside the git worktree the agent runs in.
-check_file() {
-  local p=${1#file://} real root
-  root=$(git rev-parse --show-toplevel 2>/dev/null) || die "showing a file needs a git worktree"
-  root=$(/bin/realpath "$root")
-  real=$(/bin/realpath "$p" 2>/dev/null) || die "no such file: $p"
-  case "$real/" in
-    "$root"/*) ;;
-    *) die "$p is outside this worktree ($root)" ;;
-  esac
-}
-
 # Workbench loads URLs outside the sandbox's network filter, so only local pages.
-check_target() {
+check_url() {
   case "$1" in
-    *://*[@\\]*) die "no @ or backslash in a URL: $1" ;;
+    *[@\\]*) die "no @ or backslash in a URL: $1" ;;
   esac
   case "$1" in
     http://localhost | http://localhost[:/]* | http://127.0.0.1 | http://127.0.0.1[:/]* \
       | 'http://[::1]' | 'http://[::1]'[:/]*) ;;
-    file://*) check_file "$1" ;;
-    *://*) die "only http://localhost pages and files in this worktree: $1" ;;
-    *) check_file "$1" ;;
+    *) die "only http://localhost pages: $1" ;;
+  esac
+}
+
+# --project names a Workbench project; a folder path could start agents anywhere.
+check_project_args() {
+  local prev="" a
+  for a in "$@"; do
+    if [ "$prev" = --project ]; then check_project_name "$a"; fi
+    case "$a" in --project=*) check_project_name "${a#--project=}" ;; esac
+    prev=$a
+  done
+  if [ "$prev" = --project ]; then die "--project needs a name"; fi
+}
+check_project_name() {
+  case "$1" in
+    "" | .* | '~'* | */*) die "--project takes a project name, not a folder: $1" ;;
   esac
 }
 
@@ -44,35 +48,67 @@ bench_policy() {
   [ $# -ge 1 ] || die "usage: agent-safe bench <subcommand> [args...]"
   local sub=$1
   shift
+  check_project_args "$@"
+  local a prev
   case "$sub" in
     status | send | read | wait | stop | help | sessions | resume | shortcuts | ports \
       | show | notify | usage | pr | projects | page | remove) ;;
     agent)
-      local a
+      # Both start an agent on code Alex hasn't vetted, whose .claude/settings.json hooks
+      # would run outside the sandbox (--pr can be a stranger's fork).
       for a in "$@"; do
         case "$a" in
-          --base | --base=*) die "bench agent --base is Alex's to choose" ;;
+          --base | --base=* | --pr | --pr=*) die "bench agent ${a%%=*} is Alex's to choose" ;;
         esac
       done
       ;;
     artifact)
-      # new/list/guide make or list pages in .bench/artifacts; open by path must stay inside.
-      if [ "${1:-}" = open ] && [ $# -ge 2 ]; then
-        case "$2" in */*) check_file "$2" ;; esac
-      fi
-      ;;
-    open)
-      local prev=""
-      local a
+      # new/list/guide only: open <name|path> could show a file (or a symlink to one) with
+      # Workbench's Full Disk Access.
+      prev=""
       for a in "$@"; do
-        case "$prev" in
-          --project | --review) prev=""; continue ;;
+        if [ "$prev" = --project ]; then prev=""; continue; fi
+        case "$a" in
+          --project) prev=$a; continue ;;
+          --project=*) continue ;;
         esac
         case "$a" in
-          --project | --review) prev=$a ;;
-          --diff) ;;
+          new | list | guide) break ;;
+          *) die "bench artifact: only new, list and guide for agents" ;;
+        esac
+      done
+      ;;
+    open)
+      # Local pages, the branch review and per-file diffs only. Showing a file is refused:
+      # Workbench (Full Disk Access) would read it, and a checked file could be swapped for
+      # a symlink afterwards.
+      prev=""
+      for a in "$@"; do
+        case "$prev" in
+          --project) prev=""; continue ;;
+          --review)
+            prev=""
+            case "$a" in
+              -*) ;;
+              *[!A-Za-z0-9._~^-]*) die "bench open --review takes a commit: $a" ;;
+              *) continue ;;
+            esac
+            ;;
+          --diff)
+            prev=""
+            case "$a" in
+              -*) ;;
+              /* | '~'* | ../* | */../* | .. | */.. | *://*) die "bench open --diff takes a path inside the repo: $a" ;;
+              *) continue ;;
+            esac
+            ;;
+        esac
+        case "$a" in
+          --project | --review | --diff) prev=$a ;;
+          --project=*) ;;
           --*) die "bench open: unknown option $a" ;;
-          *) check_target "$a" ;;
+          *://*) check_url "$a" ;;
+          *) die "bench open: agents may open http://localhost pages, --diff and --review, not files: $a" ;;
         esac
       done
       ;;
