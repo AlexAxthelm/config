@@ -8,8 +8,8 @@ you'll be asked for Touch ID. For how it's built and how to change it, see
 ## The idea in one paragraph
 
 Agents work as **`alexaxthelm-agent[bot]`**, never as you. They commit freely in their own
-worktree, inside a sandbox that can't reach your SSH key, 1Password, Keychain or personal
-data. Publishing is the only thing that needs you: on your personal repos an agent pushes
+worktree. Their shell commands run in a sandbox that can't reach your SSH key, 1Password,
+Keychain or personal data. Publishing is the only thing that needs you: on your personal repos an agent pushes
 and opens PRs as the bot after you approve with Touch ID; on work repos you push. Your own
 commits are signed and show **Verified**; the bot's are unsigned. So GitHub shows exactly
 what you did: your signed commits, and your approval or merge of the bot's PRs.
@@ -24,25 +24,37 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Write** their worktree and their repo's git data (but never git hooks or config) | yes, own repo (so they could also move other branches) | yes, every Workbench project |
 | Change a repo's git **config or hooks** | no | no |
 | **Network**: GitHub, npm, PyPI, CRAN, Posit, r-universe, mise | yes | yes |
-| Network: **anywhere else** | blocked | blocked |
+| Network: **anywhere else**, from shell commands | blocked | blocked |
 | Run **local servers** (dev servers, ports) | yes | yes |
-| **Docker** (compose, run, build, exec, logs...) | yes, outside the sandbox | no |
+| **Docker** (compose, run, build, exec, logs...) | yes, outside the sandbox (accepted risk, see Limits) | no |
 | Docker **push / login** | no | no |
-| Docker **mounts** | only `~/Documents/AlexAxthelm` and `~/Documents/SPD` | n/a |
+| Docker **mounts** | only `~/Documents/AlexAxthelm`, `~/Documents/SPD` and system temp folders | n/a |
 | **Workbench** (`bench`): status, messages, new agents, pages, artifacts | yes, through `agent-safe bench ...` (not `run`, `schedule`, `add`, `base` or `icon`; `open` only for its own files and local pages) | no |
 | **`gh` CLI** | broken in the sandbox (certificate error); uses `curl` | works |
 | **Read GitHub**: public repos, and RMI repos (read-only token) | yes | yes |
 | **Push and open PRs on your personal repos** | runs `agent-token` itself, after your Touch ID | asks you to run `agent-token`, then pushes |
 | Push to **work (RMI) repos** | no, tells you when a branch is ready | no |
-| Change **workflow files** (`.github/workflows`) on GitHub | no, you push those | no |
-| **Merge, approve, release, comment** | no (instructions; see Limits) | no |
+| Change **workflow files** (`.github/workflows`) on GitHub | no, GitHub refuses the push; you push those | no |
+| **Merge, approve, release, comment** | told not to, but the token could merge (see Limits) | same |
 
-What agents **can't read**: `~/.ssh`, 1Password, your Keychain, `~/Library` (apart from
-Caches, Developer, Fonts, Python, R), the Photos library, shell history, `~/.config/gh`,
-`exports_private.sh`, `~/.docker/config.json`, `~/.codex/auth.json`.
+Commands outside the sandbox (Docker, `agent-safe`, `agent-token`) only skip it when typed
+plainly: with a pipe, redirect, `$(...)` or `VAR=value` in front they run sandboxed and fail.
+
+What agents' shell commands **can't read**: `~/.ssh`, 1Password, your Keychain, `~/Library`
+(apart from Caches, Developer, Fonts, Python, R), the Photos library, shell history,
+`~/.claude.json`, `~/.config/gh`, `exports_private.sh`, `~/.docker/config.json`,
+`~/.codex/auth.json`, `~/.netrc`, `~/.Renviron`, plus Claude Code's built-in credential list
+(AWS, Google Cloud, Azure, GnuPG and others).
+
+**The sandbox covers shell commands only.** Web fetches and searches, MCP servers (Atlassian,
+Microsoft 365), the browser and computer-use tools aren't limited by it; neither are Docker
+and the other commands that run outside it.
 
 What they **can read** that's worth knowing: `GITHUB_TOKEN` in their environment is the RMI
-read-only token (`ghcli-RMI-MBA`, expires 2027-12-17). It's there on purpose.
+read-only token (`ghcli-RMI-MBA`, all RMI repos, expires 2027-12-17). It's there on purpose,
+so agents can read work repos. Their reads show up as you in GitHub's logs (not on PRs or
+commits), and any agent could copy it, so keep it read-only and short-lived. It comes from
+`~/.config/shell/exports_private.sh`; rotate it there.
 
 ## When 1Password asks for Touch ID
 
@@ -73,22 +85,38 @@ a publishing token". If one appears when you haven't just asked an agent to publ
 - **The agent's branch changes workflow files:** push it yourself; the bot token can't.
 - **Work repos:** the agent tells you when a branch is ready; you push it and open the PR.
 - **Codex says it can't commit in a new worktree:** restart it once in that tab.
-- **A tool fails with "Operation not permitted" under `~/Library/...`:** it needs a folder
-  agents can't read; add it to `allowRead` (see internals.md).
+- **After restarting Codex, check it's the bot:** ask it for `git var GIT_AUTHOR_IDENT`
+  before giving it work. A Codex session started before a change keeps the old setup; one
+  was still committing as you, with signing on.
+- **A tool fails with "Operation not permitted":** first find out whether it was reading,
+  writing or connecting to a socket. Only a failed *read* of a tool folder (like
+  `~/Library/Caches`) is fixed by an `allowRead` carve-out. A write or socket failure means
+  the tool needs something agents deliberately don't get (like `bench`'s request folder):
+  stop and decide, don't widen `~/Library`.
 - **A site is blocked:** add it to `allowedDomains` in `claude/settings.json`, then run the
   Codex generator.
 
 ## Limits and accepted risks
 
-- **"Never merge" is an instruction, not a lock.** The bot token can merge (it has contents
-  and pull-request write). To enforce it on a repo, add a ruleset on `main` requiring one
-  approval, with yourself allowed to bypass.
+- **"Never merge" is an instruction, not a lock.** The bot token can merge: on PR #3 in
+  stitchmas-2026 (at your request) it merged through the API, even though the PR changed
+  workflow files, which GitHub checks only on push. You decided against a required-review
+  ruleset for now (2026-12-25). To enforce it on a repo later: a ruleset on `main` requiring
+  one approval, with yourself allowed to bypass.
+- **Bot PRs can skip workflows.** Workflows that skip bot-authored PRs (a common guard against
+  Dependabot) skip agent PRs too. stitchmas-2026 allow-lists `alexaxthelm-agent[bot]` in
+  `build-and-publish.yml`; other repos may need the same.
 - **Workbench's Commit/Push/PR buttons ask the agent;** they don't run git as you.
 - **Codex can't message other agents.** It has no way to run anything outside its sandbox,
   and letting it write `bench`'s request files would also let it use `bench run`.
 - **Hooks in a repo's `.claude/settings.json` run outside the sandbox.** Be careful starting
   agents on branches you didn't write.
-- **Docker:** `docker compose push` and `docker build --push` aren't blocked.
+- **Docker is a way around the sandbox, accepted for now (2026-12-25).** A container can mount
+  your repos (Docker shares `~/Documents/AlexAxthelm` and `~/Documents/SPD`) and write their
+  `.git/hooks`, which would then run as you. `docker cp` and `docker build` read files on
+  your Mac before anything reaches a container, so they could copy out protected files.
+  `docker compose push` and `docker build --push` aren't blocked either. Options if you
+  revisit: sandbox Docker for Claude, or keep only `ps`, `images`, `logs`, `version`, `info`.
 - **Codex** gets network and filesystem rules from the same source as Claude, but through its
   own sandbox; it needs a restart to pick up changes.
 - **Work-repo pushes by agents** aren't set up (planned for after New Year 2027).
