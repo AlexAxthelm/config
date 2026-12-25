@@ -9,6 +9,10 @@ You commit as `alexaxthelm-agent[bot]`, not as me (Alex). Your session sets the 
 author/committer, turns signing off, and keeps my credentials out of reach. Don't change git
 identity, signing, or credential config, and don't look for ways around them.
 
+Before your first commit in a session, check that `git var GIT_AUTHOR_IDENT` shows
+`alexaxthelm-agent[bot]`. If it shows me, don't commit: tell me the session needs a restart.
+Do the same if a startup message says your setup changed.
+
 ## Local commits: go ahead
 
 - Commit as you work, in small logical steps, without asking first. A task authorizes the

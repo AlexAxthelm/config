@@ -85,9 +85,10 @@ a publishing token". If one appears when you haven't just asked an agent to publ
 - **The agent's branch changes workflow files:** push it yourself; the bot token can't.
 - **Work repos:** the agent tells you when a branch is ready; you push it and open the PR.
 - **Codex says it can't commit in a new worktree:** restart it once in that tab.
-- **After restarting Codex, check it's the bot:** ask it for `git var GIT_AUTHOR_IDENT`
-  before giving it work. A Codex session started before a change keeps the old setup; one
-  was still committing as you, with signing on.
+- **A session needs a restart after setup changes.** A session started before a change keeps
+  the old setup (one Codex session was still committing as you, with signing on). Agents now
+  check `git var GIT_AUTHOR_IDENT` before their first commit and tell you if they need a
+  restart. Codex also says so at startup when its setup script had to change the config.
 - **A tool fails with "Operation not permitted":** first find out whether it was reading,
   writing or connecting to a socket. Only a failed *read* of a tool folder (like
   `~/Library/Caches`) is fixed by an `allowRead` carve-out. A write or socket failure means
