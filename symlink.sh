@@ -29,5 +29,6 @@ done
 # of bench for Claude agents.
 mkdir -p $HOME/.local/bin
 for f in agent-token git-credential-agent agent-safe; do
-  ln -sfn $PWD/agents/bin/$f $HOME/.local/bin/$f
+  # Always the main checkout, whose agents/bin is write-protected; never a worktree copy.
+  ln -sfn "${XDG_CONFIG_HOME:-$HOME/.config}/agents/bin/$f" "$HOME/.local/bin/$f"
 done
