@@ -424,6 +424,18 @@ for agent tabs.
   now that agents can't reach 1Password. Parked until personal-repo publishing works (Alex,
   2026-12-25); AGENTS.md now says to tell Alex when a work branch is ready.
 
+## Phase 3 pilot (2026-12-25, stitchmas-2026)
+
+- Alex ran `agent-token stitchmas-2026` in his terminal: Touch ID, one-hour token.
+- The Codex agent (stitchmas2) pushed `583884c6 -> e16ac154` (Alex's signed Trigger CI commit);
+  GitHub's activity log shows the push by `alexaxthelm-agent[bot]`.
+- It opened draft PR #1 through the API: author `alexaxthelm-agent[bot]`, 3 commits (the bot's
+  unsigned commit, Alex's two Verified ones).
+- Noise: `-u` / `push.autoSetupRemote` tried to write `.git/config` after a good push; fixed
+  by turning autoSetupRemote off for agents and `git push origin HEAD` in AGENTS.md.
+- Still to check: a Claude agent running `agent-token` itself (Touch ID prompt from Workbench),
+  Alex approving PR #1, what squash-merge does to authorship, an expired token, RMI refused.
+
 ## Open questions
 
 - **Workbench and Full Disk Access (revisit later):** without it, `op` can't reach the app.
