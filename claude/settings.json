@@ -71,7 +71,15 @@
         "~/Library",
         "~/Pictures/Photos Library.photoslibrary",
         "~/.zsh_history",
-        "~/.claude.json"
+        "~/.claude.json",
+        "~/.aws",
+        "~/.config/gcloud",
+        "~/.azure",
+        "~/.okta",
+        "~/.vault-token",
+        "~/.terraform.d/credentials.tfrc.json",
+        "~/.terraformrc",
+        "~/.gnupg"
       ],
       "allowRead": [
         "~/Library/Caches",
