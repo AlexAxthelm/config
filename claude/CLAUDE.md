@@ -7,8 +7,10 @@
 - Run Workbench's `bench` as `agent-safe bench ...` (for example
   `agent-safe bench send <agent> "message"`). Plain `bench` fails in the sandbox.
   `agent-safe` allows the everyday subcommands and refuses the rest (`run`, `schedule` other
-  than `list`, `add`, `base`, `icon`, `agent --base`). `open` takes only files in your worktree
-  and `http://localhost` pages.
+  than `list`, `add`, `base`, `icon`, `agent --base`/`--pr`). `open` takes only
+  `http://localhost` pages, `--diff` and `--review`; `artifact` only `new`, `list` and
+  `guide`; `--project` only a project name. To show Alex a file, make an artifact or give
+  him the path.
 - A few commands run outside the sandbox: `agent-safe`, `agent-token`, and most `docker`
   commands (not `push`, `login` or `buildx`). That only applies
   when the command is plain: nothing piped in or out, no redirects, no `$(...)`, and no

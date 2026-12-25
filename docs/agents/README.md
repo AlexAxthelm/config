@@ -21,7 +21,7 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Commit** in their worktree, as the bot, no prompts | yes | yes (a new worktree's first session needs one restart) |
 | **Amend or rebase** their own commits until pushed | yes | yes |
 | **Read** your projects and most of your home folder | yes | yes |
-| **Write** their worktree and their repo's git data (but never git hooks or config) | yes, own repo (so they could also move other branches) | yes, every Workbench project |
+| **Write** their worktree and their repo's git data (never git hooks, config, `commondir`, or `.codex/` hooks) | yes, own repo (so they could also move other branches) | only what commits write, in every Workbench project; never `.claude/`, `.codex/` or `.mcp.json` |
 | Change a repo's git **config or hooks** | no | no |
 | **Network**: GitHub, npm, PyPI, CRAN, Posit, r-universe, mise | yes | yes |
 | Network: **anywhere else**, from shell commands | blocked | blocked |
@@ -29,7 +29,7 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Docker** (compose, run, build, exec, logs...) | yes, outside the sandbox (accepted risk, see Limits) | no |
 | Docker **push / login** | no | no |
 | Docker **mounts** | only `~/Documents/AlexAxthelm`, `~/Documents/SPD` and system temp folders | n/a |
-| **Workbench** (`bench`): status, messages, new agents, pages, artifacts | yes, through `agent-safe bench ...` (not `run`, `schedule`, `add`, `base` or `icon`; `open` only for its own files and local pages) | no |
+| **Workbench** (`bench`): status, messages, new agents, pages, artifacts | yes, through `agent-safe bench ...` (not `run`, `schedule`, `add`, `base`, `icon`, `agent --pr`; `open` only for local pages, diffs and reviews, never files) | no |
 | **`gh` CLI** | broken in the sandbox (certificate error); uses `curl` | works |
 | **Read GitHub**: public repos, and RMI repos (read-only token) | yes | yes |
 | **Push and open PRs on your personal repos** | runs `agent-token` itself, after your Touch ID | asks you to run `agent-token`, then pushes |
@@ -43,12 +43,13 @@ plainly: with a pipe, redirect, `$(...)` or `VAR=value` in front they run sandbo
 What agents' shell commands **can't read**: `~/.ssh`, 1Password, your Keychain, `~/Library`
 (apart from Caches, Developer, Fonts, Python, R), the Photos library, shell history,
 `~/.claude.json`, `~/.config/gh`, `exports_private.sh`, `~/.docker/config.json`,
-`~/.codex/auth.json`, `~/.netrc`, `~/.Renviron`, plus Claude Code's built-in credential list
-(AWS, Google Cloud, Azure, GnuPG and others).
+`~/.codex/auth.json`, `~/.netrc`, `~/.Renviron`, and the AWS, Google Cloud, Azure, Okta,
+Vault, Terraform and GnuPG credential folders.
 
 **The sandbox covers shell commands only.** Web fetches and searches, MCP servers (Atlassian,
 Microsoft 365), the browser and computer-use tools aren't limited by it; neither are Docker
-and the other commands that run outside it.
+and the other commands that run outside it. Pages Workbench shows (a `localhost` dev server,
+an artifact) run their JavaScript inside Workbench, so they can reach any site too.
 
 What they **can read** that's worth knowing: `GITHUB_TOKEN` in their environment is the RMI
 read-only token (`ghcli-RMI-MBA`, all RMI repos, expires 2027-12-17). It's there on purpose,
@@ -104,6 +105,10 @@ a publishing token". If one appears when you haven't just asked an agent to publ
   workflow files, which GitHub checks only on push. You decided against a required-review
   ruleset for now (2026-12-25). To enforce it on a repo later: a ruleset on `main` requiring
   one approval, with yourself allowed to bypass.
+- **While a token is live, any agent can use it.** The token file is readable by every
+  agent, Claude or Codex, in any project, for its hour, so another agent could push to that
+  repo too. And Pull requests: write also lets the bot comment on and review PRs, which
+  agents are only told not to do.
 - **Bot PRs can skip workflows.** Workflows that skip bot-authored PRs (a common guard against
   Dependabot) skip agent PRs too. stitchmas-2026 allow-lists `alexaxthelm-agent[bot]` in
   `build-and-publish.yml`; other repos may need the same.
