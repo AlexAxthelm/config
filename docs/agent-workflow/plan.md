@@ -470,7 +470,9 @@ for agent tabs.
 - Docker: `docker *` narrowed; push, login and buildx stay sandboxed. Left: `docker compose
   push`, `docker build --push`, and `docker run -v` reading anything Docker Desktop shares.
   Recommended: Docker Desktop file sharing limited to `~/Documents/AlexAxthelm` and
-  `~/Documents/SPD` instead of `/Users`.
+  `~/Documents/SPD` instead of `/Users`. **Done and checked:** mounting `~/.config` is
+  refused ("mounts denied ... not shared"), mounting a stitchmas folder works, `docker push`
+  runs sandboxed and fails (no Docker socket, no config).
 
 ## Open questions
 
