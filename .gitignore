@@ -41,7 +41,6 @@ claude/skills/synced/
 claude/skills/.trash/
 !claude/hooks/
 
-acli/
 swiftpm/
 homebrew/trust.json
 
