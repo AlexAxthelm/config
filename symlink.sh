@@ -25,8 +25,9 @@ for d in $HOME/.claude-personal-2; do
 done
 
 # Agent publishing helpers (Phase 3): agent-token mints the bot's short-lived GitHub token;
-# git-credential-agent hands it to git in agent sessions.
+# git-credential-agent hands it to git in agent sessions; agent-safe runs a vetted subset
+# of bench for Claude agents.
 mkdir -p $HOME/.local/bin
-for f in agent-token git-credential-agent; do
+for f in agent-token git-credential-agent agent-safe; do
   ln -sfn $PWD/agents/bin/$f $HOME/.local/bin/$f
 done
