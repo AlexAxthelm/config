@@ -7,6 +7,7 @@
 # gitignored). Claude Code picks the file up in the same session; tested 2026-12-21
 # (docs/agents/internals.md).
 #
+# Model:   deny the whole common .git, then carve out (allowWrite inside denyWrite):
 # Granted: shared objects, this branch's ref/reflog (+ locks), packed-refs.lock (git commit
 #          takes it), and the checkout's own state: a linked worktree's metadata dir, or in a
 #          main checkout only the files commit, merge and rebase write (index, HEAD, logs/HEAD,
@@ -48,7 +49,11 @@ allow = own + [f"{cd}/objects", f"{cd}/packed-refs.lock"]
 if br:
     for base in (f"{cd}/refs/heads/{br}", f"{cd}/logs/refs/heads/{br}"):
         allow += [base, base + ".lock"]
-deny = [f"{cd}/config", f"{cd}/hooks", f"{cd}/info", f"{cd}/modules"]
+# Deny the whole common dir first: in a main checkout it sits inside the writable project
+# dir, and Claude Code adds it to linked-worktree sessions by itself, so the grants above
+# only narrow anything as carve-outs inside this deny. The specific denies stay as a
+# backstop inside the carve-outs.
+deny = [cd, f"{cd}/config", f"{cd}/hooks", f"{cd}/info", f"{cd}/modules"]
 if gd != cd:
     deny += [f"{gd}/config.worktree", f"{gd}/modules"]
 
