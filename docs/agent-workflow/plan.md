@@ -458,6 +458,20 @@ for agent tabs.
   repo (AlexAxthelm/stitchmas-2026); creating a ref on RMI/stitch with it: 403. Not tested:
   GitHub refusing a workflow-file push (needs a real push).
 
+## Credentials cleanup (2026-12-25)
+
+- `.netrc` and `.Renviron` don't exist. No secret-like strings in agent-readable config,
+  history or the tracked repo (`R/Renviron.example` holds a placeholder).
+- The login keychain is now unreachable from the sandbox ("Operation not permitted"), thanks
+  to the `~/Library` deny; Chrome's data likewise.
+- Only `GITHUB_TOKEN` (RMI read, intended) among Alex's secrets in agent environments.
+- Denied `~/.zsh_history` and `~/.claude.json` to agents.
+- acli removed (Jira MCP replaces it): token revoked, `brew uninstall`, config deleted.
+- Docker: `docker *` narrowed; push, login and buildx stay sandboxed. Left: `docker compose
+  push`, `docker build --push`, and `docker run -v` reading anything Docker Desktop shares.
+  Recommended: Docker Desktop file sharing limited to `~/Documents/AlexAxthelm` and
+  `~/Documents/SPD` instead of `/Users`.
+
 ## Open questions
 
 - **Workbench and Full Disk Access (revisit later):** without it, `op` can't reach the app.
