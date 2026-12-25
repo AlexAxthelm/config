@@ -438,8 +438,15 @@ for agent tabs.
 - PR #1 merged by Alex.
 - **Workflow changes:** the bot token can't touch `.github/workflows`, on purpose. When an
   agent's branch changes workflows, Alex pushes it himself (decided 2026-12-25, for
-  ci/github-pages). If it becomes common: a `--workflows` flag that reads a second 1Password
-  item, so a second, named Touch ID prompt signals it.
+  ci/github-pages). If it becomes common, a `--workflows` flag is the likely route, but the
+  1Password prompt doesn't name items (see below), so a second item would only show up as
+  a second prompt, not a named one.
+- **Claude agent ran `agent-token` itself (feat/more-festive):** 1Password showed "Allow
+  bench-session-<id> to get CLI access" (account Axthelm Family), Alex approved with Touch
+  ID, and the agent created the branch, pushed and opened PR #2 (ready for review, as Alex
+  asked): author `alexaxthelm-agent[bot]`, 3 unsigned bot commits; GitHub records the branch
+  creation by the bot. The prompt names the requesting session, not the item or the token's
+  scope.
 
 ## Open questions
 
