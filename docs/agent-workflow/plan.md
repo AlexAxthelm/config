@@ -447,6 +447,10 @@ for agent tabs.
   asked): author `alexaxthelm-agent[bot]`, 3 unsigned bot commits; GitHub records the branch
   creation by the bot. The prompt names the requesting session, not the item or the token's
   scope.
+- **Merging:** Alex told the more-festive agent it could merge PR #2; it refused, citing
+  AGENTS.md. The token itself could merge (contents + pull_requests write), so "never merge"
+  rests on instructions. To enforce it on a repo: a ruleset on main requiring one approving
+  review, with Alex allowed to bypass. Not set up on stitchmas-2026 (Alex, 2026-12-25).
 
 ## Open questions
 
