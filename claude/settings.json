@@ -84,6 +84,9 @@
       "allowWrite": [
         "~/.npm"
       ],
+      "denyWrite": [
+        "~/.config/agents/bin"
+      ],
       "denyRead": [
         "~/.ssh",
         "~/.config/gh",

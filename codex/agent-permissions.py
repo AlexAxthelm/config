@@ -91,16 +91,17 @@ def bench_paths():
 
 def claude_sandbox():
     """Claude's settings are the single source for the network allowlist, extra writable
-    paths, credential paths and read carve-outs: return (domains, allow-write, deny-read,
-    allow-read)."""
+    paths, write-protected paths, credential paths and read carve-outs: return (domains,
+    allow-write, deny-write, deny-read, allow-read)."""
     try:
         sb = json.loads(CLAUDE_SETTINGS.read_text()).get("sandbox", {})
     except (OSError, ValueError):
-        return [], [], DENY_READ, []
+        return [], [], [], DENY_READ, []
     fsb = sb.get("filesystem", {})
     domains = sb.get("network", {}).get("allowedDomains", [])
     deny = list(dict.fromkeys(DENY_READ + fsb.get("denyRead", [])))
-    return domains, fsb.get("allowWrite", []), deny, fsb.get("allowRead", [])
+    return (domains, fsb.get("allowWrite", []), fsb.get("denyWrite", []), deny,
+            fsb.get("allowRead", []))
 
 
 def strip_block(text, markers):
@@ -125,9 +126,11 @@ def render_tables(repos, features=True):
                 # workspace's own .git beats the repo-wide grant above.
                 fs[str(w)] = "write"
                 fs[f"{w}/config.worktree"] = "read"
-    domains, allow_write, deny_read, allow_read = claude_sandbox()
+    domains, allow_write, deny_write, deny_read, allow_read = claude_sandbox()
     for p in allow_write:  # e.g. ~/.npm for the npm cache
         fs[p] = "write"
+    for p in deny_write:  # e.g. the agent helper scripts: readable, never writable
+        fs[p] = "read"
     for p in deny_read:
         fs[p] = "deny"
     for p in allow_read:  # carve-outs inside a denied folder; the more specific path wins
