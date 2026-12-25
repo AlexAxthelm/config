@@ -421,7 +421,8 @@ for agent tabs.
 - Rejected: a login helper (not tied to anything), a Workbench feature (Alex won't maintain a
   fork), a Claude hook (Claude only).
 - **Open:** work-repo pushes by agents via Alex's SSH key (the earlier plan) are not possible
-  now that agents can't reach 1Password; AGENTS.md still says agents may push work branches.
+  now that agents can't reach 1Password. Parked until personal-repo publishing works (Alex,
+  2026-12-25); AGENTS.md now says to tell Alex when a work branch is ready.
 
 ## Open questions
 

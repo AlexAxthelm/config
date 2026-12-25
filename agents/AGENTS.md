@@ -28,8 +28,8 @@ identity, signing, or credential config, and don't look for ways around them.
     in the repo), do; it asks me for Touch ID, and that is my go-ahead. Otherwise ask me to run
     it. Then `git push` works. For the PR, call the GitHub API with the token on the first
     line of `~/.local/state/agent-tokens/AlexAxthelm/<repo>`. If it's missing or expired, ask.
-- **Work repos (everything else):** push a branch when I ask. My Touch ID approval is part of
-  that push. Never open PRs on work repos; I do that.
+- **Work repos (everything else):** you can't push there for now. When a branch is ready, tell
+  me and I'll push it. Never open PRs on work repos; I do that.
 - Never merge, approve, or release anything.
 - No GitHub comments, review replies or issue comments for now, on any repo.
 
