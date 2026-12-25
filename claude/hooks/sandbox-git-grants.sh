@@ -7,17 +7,16 @@
 # gitignored). Claude Code picks the file up in the same session; tested 2026-12-21
 # (docs/agents/internals.md).
 #
-# Model:   deny the whole common .git, then carve out (allowWrite inside denyWrite):
-# Granted: shared objects, this branch's ref/reflog (+ locks), packed-refs.lock (git commit
-#          takes it), and the checkout's own state: a linked worktree's metadata dir, or in a
-#          main checkout only the files commit, merge and rebase write (index, HEAD, logs/HEAD,
-#          rebase/merge state), never the whole .git.
+# Granted: this worktree's metadata dir, shared objects, this branch's ref/reflog (+ locks)
+#          and packed-refs.lock (git commit takes it).
 # Denied:  shared config, hooks/, info/ and modules/ (writing a hook, including a submodule's,
 #          means code that runs outside the sandbox the next time Alex runs git), and
 #          config.worktree.
-# Grants follow the branch checked out when the session starts. Claude Code also loads the
-# main checkout's settings.local.json in linked-worktree sessions, so those sessions get the
-# main checkout's grants too (its branch ref, index and HEAD); see docs/agents/internals.md.
+# The grants don't narrow anything further: in a main checkout .git sits inside the writable
+# project dir, and Claude Code grants the common .git to linked-worktree sessions itself.
+# Denying the whole .git and carving these out was tried on 2026-12-25; the deny didn't
+# survive in settings.local.json. So agents can write the rest of .git (other branch refs
+# included); only the denies above hold. See docs/agents/internals.md.
 # Grants from earlier runs under the same common dir are replaced; other entries are kept.
 # Never blocks the session: any failure exits 0.
 
@@ -38,22 +37,11 @@ except (OSError, ValueError):
     cfg = {}
 fs = cfg.setdefault("sandbox", {}).setdefault("filesystem", {})
 
-# Files a commit, merge, rebase or cherry-pick writes in the checkout's own git dir.
-STATE = ["index", "index.lock", "HEAD", "HEAD.lock", "ORIG_HEAD", "ORIG_HEAD.lock",
-         "FETCH_HEAD", "COMMIT_EDITMSG", "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE",
-         "AUTO_MERGE", "AUTO_MERGE.lock", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
-         "SQUASH_MSG", "logs/HEAD", "logs/HEAD.lock", "rebase-merge", "rebase-apply",
-         "sequencer"]
-own = [gd] if gd != cd else [f"{gd}/{f}" for f in STATE]
-allow = own + [f"{cd}/objects", f"{cd}/packed-refs.lock"]
+allow = [gd, f"{cd}/objects", f"{cd}/packed-refs.lock"]
 if br:
     for base in (f"{cd}/refs/heads/{br}", f"{cd}/logs/refs/heads/{br}"):
         allow += [base, base + ".lock"]
-# Deny the whole common dir first: in a main checkout it sits inside the writable project
-# dir, and Claude Code adds it to linked-worktree sessions by itself, so the grants above
-# only narrow anything as carve-outs inside this deny. The specific denies stay as a
-# backstop inside the carve-outs.
-deny = [cd, f"{cd}/config", f"{cd}/hooks", f"{cd}/info", f"{cd}/modules"]
+deny = [f"{cd}/config", f"{cd}/hooks", f"{cd}/info", f"{cd}/modules"]
 if gd != cd:
     deny += [f"{gd}/config.worktree", f"{gd}/modules"]
 

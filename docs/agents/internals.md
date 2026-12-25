@@ -25,7 +25,7 @@ Keep these true when changing anything here.
 |---|---|---|
 | Shared policy | `agents/AGENTS.md` | Rules for every agent. Claude reads it via `claude/CLAUDE.md`; `~/.codex/AGENTS.md` is a symlink. |
 | Claude settings | `claude/settings.json` | Sandbox (network allowlist, local ports, deny-read list, write grants), `excludedCommands` (`agent-safe`, `agent-token`, docker subset), `denyWrite` (`~/.config/agents/bin`), bot identity env, `attribution` off. Hot-reloads. |
-| Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes exact git paths into `.claude/settings.local.json`: shared objects, the branch's ref and reflog, locks, and the checkout's own state (a linked worktree's metadata dir; in a main checkout only index, HEAD, logs/HEAD and merge/rebase state). Denies config, hooks, info and modules. |
+| Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes git paths into `.claude/settings.local.json`: this worktree's metadata, shared objects, its branch ref and reflog, locks; denies config, hooks, info and modules. The denies are what matter (see below). |
 | Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: one permission profile that can write every Workbench project's `.git` except config, hooks, info and modules, plus each worktree's metadata, `network_proxy` feature, domains and filesystem rules copied from Claude, the same env. |
 | Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. |
 | Token minter | `agents/bin/agent-token` | Reads the App key from 1Password (`op read`, Touch ID), signs a JWT with openssl, asks GitHub for an installation token limited to the named AlexAxthelm repos (contents + pull requests write, no workflows), writes it to `~/.local/state/agent-tokens/AlexAxthelm/<repo>` (line 1 token, line 2 expiry). |
@@ -52,16 +52,23 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
 
 - **Never:** `config`, `hooks/`, `info/`, `modules/` (a submodule's hooks would run as Alex
   the next time he runs git there) and `config.worktree`. Claude Code itself also protects a
-  worktree's `.git` file and its `commondir` and `gitdir` (checked 2026-12-25).
-- **Claude:** its branch's ref and reflog, shared objects, and its own checkout state.
-  Grants follow the branch checked out at session start, so a branch made later can't be
-  committed to until the next session. Claude Code also loads the main checkout's
-  `.claude/settings.local.json` in linked-worktree sessions, so those sessions can also
-  move the main checkout's branch and write its index and HEAD.
+  worktree's `.git` file and its `commondir` and `gitdir`. So nothing an agent writes in
+  `.git` makes code run as Alex. Checked 2026-12-25 from a main checkout and a worktree.
+- **Everything else, in the agent's own repo:** other branch refs, `packed-refs`,
+  `description` and so on. In a main checkout `.git` sits inside the writable project dir;
+  in a linked worktree Claude Code grants the common `.git` itself. The hook's exact grants
+  therefore don't narrow anything.
+  - Tried 2026-12-25: denying the whole `.git` with the grants as carve-outs. The hook wrote
+    the deny, but `settings.local.json` was rewritten without it soon after session start
+    (cause unknown; possibly Claude Code). Reverted. Accepted risk: an agent could move or
+    create branches in its repo. It can't run code as Alex or push without a token, and the
+    reflog undoes most of it.
 - **Codex:** every Workbench project's `.git`, apart from the "never" list. Codex reads its
-  profile once at startup, so per-branch grants aren't practical. A Codex agent could move
-  or delete branches in other projects; it can't run code as Alex or reach GitHub, and the
-  reflog undoes most of it.
+  profile once at startup, so per-branch grants aren't practical. Same accepted risk, across
+  projects.
+- Claude Code also loads the main checkout's `.claude/settings.local.json` in
+  linked-worktree sessions, so their grant lists include the main checkout's too. It makes
+  no practical difference given the above.
 
 ### Outside the sandbox
 
