@@ -434,7 +434,12 @@ for agent tabs.
 - Noise: `-u` / `push.autoSetupRemote` tried to write `.git/config` after a good push; fixed
   by turning autoSetupRemote off for agents and `git push origin HEAD` in AGENTS.md.
 - Still to check: a Claude agent running `agent-token` itself (Touch ID prompt from Workbench),
-  Alex approving PR #1, what squash-merge does to authorship, an expired token, RMI refused.
+  an expired token, RMI refused. Squash-merge: not a concern (Alex doesn't squash).
+- PR #1 merged by Alex.
+- **Workflow changes:** the bot token can't touch `.github/workflows`, on purpose. When an
+  agent's branch changes workflows, Alex pushes it himself (decided 2026-12-25, for
+  ci/github-pages). If it becomes common: a `--workflows` flag that reads a second 1Password
+  item, so a second, named Touch ID prompt signals it.
 
 ## Open questions
 
