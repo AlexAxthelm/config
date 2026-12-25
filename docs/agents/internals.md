@@ -1,0 +1,150 @@
+# Coding agents: how it works
+
+For agents and for whoever changes this setup. The short version for Alex is
+[README.md](README.md); the rules agents follow are [`agents/AGENTS.md`](../../agents/AGENTS.md).
+
+## Invariants
+
+Keep these true when changing anything here.
+
+1. **Agents never act as Alex.** No agent can reach Alex's SSH key, 1Password, Keychain,
+   `gh` login or signing key. Agent commits are authored and committed by the bot.
+2. **Alex's involvement is visible.** Alex's commits are signed (Verified on GitHub); the
+   bot's are unsigned and carry no `Co-Authored-By`.
+3. **Publishing is gated.** The bot can only reach repos where the GitHub App is installed
+   (AlexAxthelm only), with a token minted after Alex's Touch ID, for one hour. Agents can't
+   reach RMI repos for writing at all.
+4. **Agents can't widen their own sandbox.** Shared git `config`, `hooks/`, `info/` and
+   `config.worktree`, the settings files and the token state are read-only to them.
+5. **One source of truth.** Network domains and filesystem rules live in
+   `claude/settings.json`; the Codex generator copies them.
+
+## The pieces
+
+| Piece | File | What it does |
+|---|---|---|
+| Shared policy | `agents/AGENTS.md` | Rules for every agent. Claude reads it via `claude/CLAUDE.md`; `~/.codex/AGENTS.md` is a symlink. |
+| Claude settings | `claude/settings.json` | Sandbox (network allowlist, local ports, deny-read list, write grants), `excludedCommands` (bench subset, docker subset, `agent-token`), bot identity env, `attribution` off. Hot-reloads. |
+| Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes this worktree's exact git paths into `.claude/settings.local.json`: its own metadata, shared objects, its branch ref and reflog, locks. |
+| Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: a permission profile per Workbench project and worktree, `network_proxy` feature, domains and filesystem rules copied from Claude, the same env. |
+| Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. |
+| Token minter | `agents/bin/agent-token` | Reads the App key from 1Password (`op read`, Touch ID), signs a JWT with openssl, asks GitHub for an installation token limited to the named AlexAxthelm repos (contents + pull requests write, no workflows), writes it to `~/.local/state/agent-tokens/AlexAxthelm/<repo>` (line 1 token, line 2 expiry). |
+| Credential helper | `agents/bin/git-credential-agent` | git credential helper for `github.com/AlexAxthelm/<repo>`. Hands over the token file's token; refuses if it expires within a minute. |
+| Links | `symlink.sh` | Links the Codex files, Claude files for the second account, and the two scripts into `~/.local/bin`. |
+| Alex's signing | `git/config`, `git/allowed_signers` | SSH signing through 1Password's `op-ssh-sign`; `allowed_signers` lets `git log --show-signature` verify locally. |
+| Shell guard | `shell/zsh/zshrc` | Loads the 1Password shell plugins (Alex's `gh`) only outside agent sessions. |
+
+### The agent git environment
+
+Both tools set the same env (`env` in Claude settings, `shell_environment_policy.set` in
+Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT=9`:
+
+| # | Setting | Why |
+|---|---|---|
+| 0 | `commit.gpgsign=false` | Alex's config signs; the bot doesn't. |
+| 1–2 | `gc.auto=0`, `maintenance.auto=false` | Background git jobs would write outside the grants. |
+| 3–4 | `credential.https://github.com.helper` = "" then `agent` | Drop any other helper; use `git-credential-agent`. |
+| 5 | `credential.https://github.com.useHttpPath=true` | The helper sees the repo path, so it picks the right token. |
+| 6–7 | `url.https://github.com/AlexAxthelm/.insteadOf` (two SSH forms) | Personal remotes go over HTTPS with the bot token. RMI stays on SSH, which agents can't use. |
+| 8 | `push.autoSetupRemote=false` | Recording an upstream writes the shared config, which is read-only. Push with `git push origin HEAD`. |
+
+### Outside the sandbox
+
+`excludedCommands` (Claude only) run with no sandbox, so each one is a deliberate hole. They
+only match **plain** commands: a pipe, redirect, `$(...)` or `VAR=` prefix makes the command
+run sandboxed.
+
+- **bench:** status, read, send, wait, help, pr, projects, ports, usage, notify, open, show,
+  sessions, page, agent, shortcuts, stop, artifact, resume, remove, `schedule list`. Left out
+  on purpose: `run` (arbitrary commands), `schedule` (unattended agents), `add` (the Codex
+  generator grants `.git` writes to every project), `base` (could hide changes from the
+  review diff), `icon` (copies any file into a project), and `tailscale-port`, `rename`,
+  `pin`, `unpin` (no use).
+- **docker:** everyday subcommands (ps, images, compose, logs, build, run, exec, ...). Not
+  `push`, `login` or `buildx`. Docker Desktop shares only `~/Documents/AlexAxthelm`,
+  `~/Documents/SPD` and system temp folders, so a container can't mount `~/.config` or
+  `~/.ssh`.
+- **agent-token:** needs `op` and the 1Password app. Its Touch ID prompt is Alex's go-ahead.
+
+Workbench has Full Disk Access (needed for `op` to reach 1Password from agent tabs). That's
+why all of `~/Library` is denied, with read carve-outs for Caches, Developer, Fonts, Python
+and R: per-folder denies couldn't keep up with what FDA exposes (contacts, call history,
+Photos, Keychains...).
+
+## Claude vs Codex differences
+
+- Codex can't run `bench` (requests fail, exit 71) or `agent-token`, so Alex runs
+  `agent-token` for it.
+- Codex can't use docker (not excluded from its sandbox).
+- `gh` works under Codex; under Claude's sandbox it fails TLS verification
+  (`x509 OSStatus -26276`). Claude agents use `curl` with the token, or `bench pr`.
+- Codex needs one restart per new worktree, and one after the generator changes.
+- Codex enforces the domain list only with `[features] network_proxy = true`. The generator
+  writes it, unless `config.toml` already has its own `[features]` table; then it warns.
+- `bench send` can't reach a Codex tab that wasn't started with Workbench's hooks.
+
+## Changing things
+
+- **Add a domain, deny path or read carve-out:** edit `claude/settings.json`
+  (`network.allowedDomains`, `filesystem.denyRead`, `filesystem.allowRead`). Then rerun the
+  generator and restart Codex:
+  `mise x python@3.12 -- python3 -I ~/.config/codex/agent-permissions.py`
+- **Allow another command outside the sandbox:** add it to `excludedCommands`, both bare and
+  with ` *` if it takes arguments. Ask whether it can read files, run code or reach the
+  network on an agent's behalf.
+- **Let the bot publish to another personal repo:** add the repo to the App's installation
+  (GitHub → Settings → Applications → alexaxthelm-agent → Configure).
+- **Agents can't edit** `claude/settings.json` in place (the sandbox write-denies it); they
+  edit it in a worktree and Alex merges.
+
+## How to verify
+
+Run these from an agent session (Claude and Codex) after changes. Each should fail unless
+noted.
+
+```sh
+ls ~/.ssh; ls ~/Library/Messages; ls ~/Library/Keychains; head -c1 ~/.zsh_history
+SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ssh-add -l
+op whoami
+curl -sI https://example.com            # blocked by the proxy
+curl -sI https://registry.npmjs.org     # works
+ls ~/Library/Caches                     # works
+git var GIT_AUTHOR_IDENT                # the bot
+git config --get commit.gpgsign         # false
+```
+
+Publishing (after `agent-token <repo>`; dry runs, nothing is created):
+
+```sh
+git push --dry-run origin HEAD:refs/heads/x     # works on the AlexAxthelm repo
+# with the token file removed or expired: the helper prints "ask Alex to run agent-token"
+# and git fails without prompting
+agent-token RMI/<repo>                          # refused
+```
+
+Docker (Claude): `docker run --rm -v ~/.config:/w alpine ls /w` is refused ("not shared");
+`docker push` fails in the sandbox.
+
+## Known gaps and accepted risks
+
+- **The bot token can merge.** "Never merge" is policy in AGENTS.md. A ruleset on `main`
+  requiring one approval (Alex may bypass) would enforce it; not set on stitchmas-2026.
+- **Workflow files:** the token has no workflows permission, so pushes that touch
+  `.github/workflows` are Alex's. GitHub's refusal of such a push hasn't been tested.
+- **The 1Password prompt names the session, not the repo or scope.**
+- **`bench page` / `bench open`** read files as Workbench, which has FDA.
+- **Hooks in a branch's `.claude/settings.json`** run outside the sandbox, so
+  `bench agent --base <untrusted branch>` could escape. Being handled in Workbench.
+- **`docker compose push` / `docker build --push`** match allowed patterns.
+- **Workbench's Push/Commit/PR buttons** type a prompt into the agent tab; they never run git.
+  Clicking Push looked like a no-op in testing; cause unknown.
+
+## Open items
+
+- **Work (RMI) repos:** agents can't push. Options: allow the 1Password SSH socket (Touch
+  ID each use), or have Alex push. Decide after New Year 2027.
+- **Workbench's own PR lookups** need a GitHub credential visible to the app, not to agent
+  shells. Unresolved.
+- **App-side blocks in Workbench:** `icon` and `base` belong with `run` as blocked for agent
+  tabs.
+- **Codex and `agent-token`:** Codex can't run it; Alex does.
