@@ -20,7 +20,7 @@ also works by hand: `mise x python@3.12 -- python3 -I ~/.config/codex/agent-perm
 
 Everything outside the markers is left alone. The result is parsed with tomllib before it is
 written; if anything looks wrong, the file is left as it was.
-See ~/.config/docs/agent-workflow/plan.md.
+See ~/.config/docs/agents/internals.md.
 """
 import json
 import os
@@ -138,7 +138,7 @@ def render_tables(repos, features=True):
               f"[permissions.{q(PROFILE)}.filesystem]"]
     lines += [f"{q(k)} = {q(v)}" for k, v in fs.items()]
     # Network: on, local servers allowed, domains copied from Claude's allowlist. The list is
-    # only enforced with the network proxy feature on (tested 2026-12-22, plan.md).
+    # only enforced with the network proxy feature on (tested 2026-12-22).
     lines += ["", f"[permissions.{q(PROFILE)}.network]", "enabled = true", "allow_local_binding = true"]
     if domains:
         lines += ["", f"[permissions.{q(PROFILE)}.network.domains]"]

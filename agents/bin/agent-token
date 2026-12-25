@@ -10,7 +10,7 @@
 # printed. Only AlexAxthelm's repos; the App must be installed on them.
 #
 # Runs outside the sandbox: Alex's terminal, or a Claude agent (listed in sandbox
-# excludedCommands, so it has to be called plainly). See docs/agent-workflow/plan.md.
+# excludedCommands, so it has to be called plainly). See docs/agents/internals.md.
 set -euo pipefail
 
 OWNER=AlexAxthelm

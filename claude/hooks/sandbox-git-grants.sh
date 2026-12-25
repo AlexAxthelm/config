@@ -5,7 +5,7 @@
 # writable project dir, so the default sandbox blocks commits. This writes exact grants for
 # the current worktree and branch into the project's .claude/settings.local.json (globally
 # gitignored). Claude Code picks the file up in the same session; tested 2026-12-21
-# (docs/agent-workflow/plan.md).
+# (docs/agents/internals.md).
 #
 # Granted: this worktree's metadata dir, shared objects, this branch's ref/reflog (+ locks)
 #          and packed-refs.lock (git commit takes it).

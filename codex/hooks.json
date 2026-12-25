@@ -1,5 +1,5 @@
 {
-  "description": "alexaxthelm agent workflow: keep the agent permission profile in step with Workbench projects (docs/agent-workflow/plan.md)",
+  "description": "alexaxthelm agent workflow: keep the agent permission profile in step with Workbench projects (docs/agents/internals.md)",
   "hooks": {
     "SessionStart": [
       {
