@@ -67,7 +67,9 @@
         "~/.netrc",
         "~/.Renviron",
         "~/Library",
-        "~/Pictures/Photos Library.photoslibrary"
+        "~/Pictures/Photos Library.photoslibrary",
+        "~/.zsh_history",
+        "~/.claude.json"
       ],
       "allowRead": [
         "~/Library/Caches",
