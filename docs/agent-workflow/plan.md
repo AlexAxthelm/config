@@ -451,6 +451,12 @@ for agent tabs.
   AGENTS.md. The token itself could merge (contents + pull_requests write), so "never merge"
   rests on instructions. To enforce it on a repo: a ruleset on main requiring one approving
   review, with Alex allowed to bypass. Not set up on stitchmas-2026 (Alex, 2026-12-25).
+- **Self-test (dry runs and read-only API calls; nothing pushed):** valid token: dry-run push
+  accepted; expired or missing token: the helper says "ask Alex to run agent-token" and git
+  fails without prompting; RMI over SSH: no access (agents can't reach SSH); RMI over HTTPS:
+  no credentials, fails; `agent-token RMI/stitch`: refused; the token reaches exactly one
+  repo (AlexAxthelm/stitchmas-2026); creating a ref on RMI/stitch with it: 403. Not tested:
+  GitHub refusing a workflow-file push (needs a real push).
 
 ## Open questions
 
