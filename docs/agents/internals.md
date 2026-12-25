@@ -25,8 +25,8 @@ Keep these true when changing anything here.
 |---|---|---|
 | Shared policy | `agents/AGENTS.md` | Rules for every agent. Claude reads it via `claude/CLAUDE.md`; `~/.codex/AGENTS.md` is a symlink. |
 | Claude settings | `claude/settings.json` | Sandbox (network allowlist, local ports, deny-read list, write grants), `excludedCommands` (`agent-safe`, `agent-token`, docker subset), `denyWrite` (`~/.config/agents/bin`), bot identity env, `attribution` off. Hot-reloads. |
-| Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes this worktree's exact git paths into `.claude/settings.local.json`: its own metadata, shared objects, its branch ref and reflog, locks. |
-| Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: a permission profile per Workbench project and worktree, `network_proxy` feature, domains and filesystem rules copied from Claude, the same env. |
+| Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes exact git paths into `.claude/settings.local.json`: shared objects, the branch's ref and reflog, locks, and the checkout's own state (a linked worktree's metadata dir; in a main checkout only index, HEAD, logs/HEAD and merge/rebase state). Denies config, hooks, info and modules. |
+| Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: one permission profile that can write every Workbench project's `.git` except config, hooks, info and modules, plus each worktree's metadata, `network_proxy` feature, domains and filesystem rules copied from Claude, the same env. |
 | Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. |
 | Token minter | `agents/bin/agent-token` | Reads the App key from 1Password (`op read`, Touch ID), signs a JWT with openssl, asks GitHub for an installation token limited to the named AlexAxthelm repos (contents + pull requests write, no workflows), writes it to `~/.local/state/agent-tokens/AlexAxthelm/<repo>` (line 1 token, line 2 expiry). |
 | Credential helper | `agents/bin/git-credential-agent` | git credential helper for `github.com/AlexAxthelm/<repo>`. Hands over the token file's token; refuses if it expires within a minute. |
@@ -47,6 +47,21 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
 | 5 | `credential.https://github.com.useHttpPath=true` | The helper sees the repo path, so it picks the right token. |
 | 6–7 | `url.https://github.com/AlexAxthelm/.insteadOf` (two SSH forms) | Personal remotes go over HTTPS with the bot token. RMI stays on SSH, which agents can't use. |
 | 8 | `push.autoSetupRemote=false` | Recording an upstream writes the shared config, which is read-only. Push with `git push origin HEAD`. |
+
+### How much of `.git` agents can write
+
+- **Never:** `config`, `hooks/`, `info/`, `modules/` (a submodule's hooks would run as Alex
+  the next time he runs git there) and `config.worktree`. Claude Code itself also protects a
+  worktree's `.git` file and its `commondir` and `gitdir` (checked 2026-12-25).
+- **Claude:** its branch's ref and reflog, shared objects, and its own checkout state.
+  Grants follow the branch checked out at session start, so a branch made later can't be
+  committed to until the next session. Claude Code also loads the main checkout's
+  `.claude/settings.local.json` in linked-worktree sessions, so those sessions can also
+  move the main checkout's branch and write its index and HEAD.
+- **Codex:** every Workbench project's `.git`, apart from the "never" list. Codex reads its
+  profile once at startup, so per-branch grants aren't practical. A Codex agent could move
+  or delete branches in other projects; it can't run code as Alex or reach GitHub, and the
+  reflog undoes most of it.
 
 ### Outside the sandbox
 

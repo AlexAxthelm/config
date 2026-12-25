@@ -21,7 +21,7 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Commit** in their worktree, as the bot, no prompts | yes | yes (a new worktree's first session needs one restart) |
 | **Amend or rebase** their own commits until pushed | yes | yes |
 | **Read** your projects and most of your home folder | yes | yes |
-| **Write** only their worktree, its branch and git objects | yes | yes |
+| **Write** their worktree, its branch and git objects | yes (plus the main checkout's branch, from a worktree session) | yes, plus any branch in any Workbench project |
 | Change a repo's git **config or hooks** | no | no |
 | **Network**: GitHub, npm, PyPI, CRAN, Posit, r-universe, mise | yes | yes |
 | Network: **anywhere else** | blocked | blocked |

@@ -7,10 +7,16 @@
 # gitignored). Claude Code picks the file up in the same session; tested 2026-12-21
 # (docs/agents/internals.md).
 #
-# Granted: this worktree's metadata dir, shared objects, this branch's ref/reflog (+ locks)
-#          and packed-refs.lock (git commit takes it).
-# Denied:  shared config, hooks/ and info/ (writing a hook means running code outside the
-#          sandbox), and config.worktree.
+# Granted: shared objects, this branch's ref/reflog (+ locks), packed-refs.lock (git commit
+#          takes it), and the checkout's own state: a linked worktree's metadata dir, or in a
+#          main checkout only the files commit, merge and rebase write (index, HEAD, logs/HEAD,
+#          rebase/merge state), never the whole .git.
+# Denied:  shared config, hooks/, info/ and modules/ (writing a hook, including a submodule's,
+#          means code that runs outside the sandbox the next time Alex runs git), and
+#          config.worktree.
+# Grants follow the branch checked out when the session starts. Claude Code also loads the
+# main checkout's settings.local.json in linked-worktree sessions, so those sessions get the
+# main checkout's grants too (its branch ref, index and HEAD); see docs/agents/internals.md.
 # Grants from earlier runs under the same common dir are replaced; other entries are kept.
 # Never blocks the session: any failure exits 0.
 
@@ -31,13 +37,20 @@ except (OSError, ValueError):
     cfg = {}
 fs = cfg.setdefault("sandbox", {}).setdefault("filesystem", {})
 
-allow = [gd, f"{cd}/objects", f"{cd}/packed-refs.lock"]
+# Files a commit, merge, rebase or cherry-pick writes in the checkout's own git dir.
+STATE = ["index", "index.lock", "HEAD", "HEAD.lock", "ORIG_HEAD", "ORIG_HEAD.lock",
+         "FETCH_HEAD", "COMMIT_EDITMSG", "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE",
+         "AUTO_MERGE", "AUTO_MERGE.lock", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
+         "SQUASH_MSG", "logs/HEAD", "logs/HEAD.lock", "rebase-merge", "rebase-apply",
+         "sequencer"]
+own = [gd] if gd != cd else [f"{gd}/{f}" for f in STATE]
+allow = own + [f"{cd}/objects", f"{cd}/packed-refs.lock"]
 if br:
     for base in (f"{cd}/refs/heads/{br}", f"{cd}/logs/refs/heads/{br}"):
         allow += [base, base + ".lock"]
-deny = [f"{cd}/config", f"{cd}/hooks", f"{cd}/info"]
+deny = [f"{cd}/config", f"{cd}/hooks", f"{cd}/info", f"{cd}/modules"]
 if gd != cd:
-    deny.append(f"{gd}/config.worktree")
+    deny += [f"{gd}/config.worktree", f"{gd}/modules"]
 
 def merged(old, new):
     keep = [p for p in old if not (p == cd or p.startswith(cd + "/"))]
