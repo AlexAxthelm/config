@@ -29,7 +29,7 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Docker** (compose, run, build, exec, logs...) | yes, outside the sandbox | no |
 | Docker **push / login** | no | no |
 | Docker **mounts** | only `~/Documents/AlexAxthelm` and `~/Documents/SPD` | n/a |
-| **Workbench** (`bench`): status, messages, new agents, pages, artifacts | yes, a safe subset (not `run`, `schedule`, `add`, `base` or `icon`) | no |
+| **Workbench** (`bench`): status, messages, new agents, pages, artifacts | yes, through `agent-safe bench ...` (not `run`, `schedule`, `add`, `base` or `icon`; `open` only for its own files and local pages) | no |
 | **`gh` CLI** | broken in the sandbox (certificate error); uses `curl` | works |
 | **Read GitHub**: public repos, and RMI repos (read-only token) | yes | yes |
 | **Push and open PRs on your personal repos** | runs `agent-token` itself, after your Touch ID | asks you to run `agent-token`, then pushes |
@@ -84,8 +84,8 @@ a publishing token". If one appears when you haven't just asked an agent to publ
   and pull-request write). To enforce it on a repo, add a ruleset on `main` requiring one
   approval, with yourself allowed to bypass.
 - **Workbench's Commit/Push/PR buttons ask the agent;** they don't run git as you.
-- **`bench page` / `bench open`** can show any file Workbench can read, and Workbench has Full
-  Disk Access. Accepted for now.
+- **Codex can't message other agents.** It has no way to run anything outside its sandbox,
+  and letting it write `bench`'s request files would also let it use `bench run`.
 - **Hooks in a repo's `.claude/settings.json` run outside the sandbox.** Be careful starting
   agents on branches you didn't write.
 - **Docker:** `docker compose push` and `docker build --push` aren't blocked.

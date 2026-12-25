@@ -4,14 +4,19 @@
 
 ## Sandbox
 
-- A few commands run outside the sandbox: most `docker` commands (not `push`, `login` or
-  `buildx`), and some `bench` subcommands (`run` is not one of them). That only applies
+- Run Workbench's `bench` as `agent-safe bench ...` (for example
+  `agent-safe bench send <agent> "message"`). Plain `bench` fails in the sandbox.
+  `agent-safe` allows the everyday subcommands and refuses the rest (`run`, `schedule` other
+  than `list`, `add`, `base`, `icon`, `agent --base`). `open` takes only files in your worktree
+  and `http://localhost` pages.
+- A few commands run outside the sandbox: `agent-safe`, `agent-token`, and most `docker`
+  commands (not `push`, `login` or `buildx`). That only applies
   when the command is plain: nothing piped in or out, no redirects, no `$(...)`, and no
   `VAR=value` in front. Otherwise the command runs sandboxed and fails with "Operation not
   permitted".
 - To pass variables, put them in a file under `$TMPDIR` and point the tool at it (for
   example `docker compose --env-file <file> ...`). Pass `bench` messages and prompts as
-  one quoted argument.
+  one quoted argument, not on standard input.
 
 ## Config Path
 

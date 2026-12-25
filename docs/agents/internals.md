@@ -24,7 +24,7 @@ Keep these true when changing anything here.
 | Piece | File | What it does |
 |---|---|---|
 | Shared policy | `agents/AGENTS.md` | Rules for every agent. Claude reads it via `claude/CLAUDE.md`; `~/.codex/AGENTS.md` is a symlink. |
-| Claude settings | `claude/settings.json` | Sandbox (network allowlist, local ports, deny-read list, write grants), `excludedCommands` (bench subset, docker subset, `agent-token`), bot identity env, `attribution` off. Hot-reloads. |
+| Claude settings | `claude/settings.json` | Sandbox (network allowlist, local ports, deny-read list, write grants), `excludedCommands` (`agent-safe`, `agent-token`, docker subset), `denyWrite` (`~/.config/agents/bin`), bot identity env, `attribution` off. Hot-reloads. |
 | Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes this worktree's exact git paths into `.claude/settings.local.json`: its own metadata, shared objects, its branch ref and reflog, locks. |
 | Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: a permission profile per Workbench project and worktree, `network_proxy` feature, domains and filesystem rules copied from Claude, the same env. |
 | Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. |
@@ -54,12 +54,21 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
 only match **plain** commands: a pipe, redirect, `$(...)` or `VAR=` prefix makes the command
 run sandboxed.
 
-- **bench:** status, read, send, wait, help, pr, projects, ports, usage, notify, open, show,
-  sessions, page, agent, shortcuts, stop, artifact, resume, remove, `schedule list`. Left out
-  on purpose: `run` (arbitrary commands), `schedule` (unattended agents), `add` (the Codex
-  generator grants `.git` writes to every project), `base` (could hide changes from the
-  review diff), `icon` (copies any file into a project), and `tailscale-port`, `rename`,
-  `pin`, `unpin` (no use).
+- **agent-safe** (`agents/bin/agent-safe`): the only way agents run `bench`. Plain `bench`
+  isn't excluded, because the sandbox can match a command's words but not check its
+  arguments. The script checks them, then runs the real `bench` by absolute path with the
+  arguments as a list (no shell). Allowed: status, read, send, wait, stop, help, sessions,
+  resume, shortcuts, ports, show, notify, usage, pr, projects, page, remove, artifact, agent
+  (not `--base`), open (files that resolve inside the agent's git worktree, and
+  `http://localhost`/`127.0.0.1`/`[::1]` pages; no `@` or `\` in URLs), `schedule list`.
+  Refused: `run` (arbitrary commands), `schedule` (unattended agents), `add` (the Codex
+  generator grants `.git` writes to every project), `base` and `agent --base` (could hide
+  changes from the review diff), `icon` (copies any file into a project), and
+  `tailscale-port`, `rename`, `pin`, `unpin` (no use). Workbench has Full Disk Access and
+  loads URLs outside the network filter, which is why `open` is limited.
+  `~/.config/agents/bin` is in `denyWrite` (Codex: `"read"`), so agents can't edit the
+  scripts that run outside their sandbox. Codex can't use `agent-safe`: it has no way to run
+  a command outside its sandbox (see below).
 - **docker:** everyday subcommands (ps, images, compose, logs, build, run, exec, ...). Not
   `push`, `login` or `buildx`. Docker Desktop shares only `~/Documents/AlexAxthelm`,
   `~/Documents/SPD` and system temp folders, so a container can't mount `~/.config` or
@@ -73,8 +82,12 @@ Photos, Keychains...).
 
 ## Claude vs Codex differences
 
-- Codex can't run `bench` (requests fail, exit 71) or `agent-token`, so Alex runs
-  `agent-token` for it.
+- Codex can't run `bench`, `agent-safe` or `agent-token`, so Alex runs `agent-token` for
+  it. `bench` writes request files under `~/Library/Application Support/Bench/`, which the
+  profile denies, and Codex 0.179.0 never runs a command outside its permission profile: an
+  escalation request neither prompts nor escapes (tested 2026-12-25, in and outside
+  Workbench). Granting write to the requests folder would allow every `bench` subcommand,
+  `run` included, so it isn't granted. Retest escalation with each Codex release.
 - Codex can't use docker (not excluded from its sandbox).
 - `gh` works under Codex; under Claude's sandbox it fails TLS verification
   (`x509 OSStatus -26276`). Claude agents use `curl` with the token, or `bench pr`.
@@ -132,7 +145,8 @@ Docker (Claude): `docker run --rm -v ~/.config:/w alpine ls /w` is refused ("not
 - **Workflow files:** the token has no workflows permission, so pushes that touch
   `.github/workflows` are Alex's. GitHub's refusal of such a push hasn't been tested.
 - **The 1Password prompt names the session, not the repo or scope.**
-- **`bench page` / `bench open`** read files as Workbench, which has FDA.
+- **`bench page`** acts on browser tabs as Workbench; `bench open` is limited by
+  `agent-safe`.
 - **Hooks in a branch's `.claude/settings.json`** run outside the sandbox, so
   `bench agent --base <untrusted branch>` could escape. Being handled in Workbench.
 - **`docker compose push` / `docker build --push`** match allowed patterns.
