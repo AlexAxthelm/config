@@ -9,9 +9,11 @@
 #
 # Granted: this worktree's metadata dir, shared objects, this branch's ref/reflog (+ locks)
 #          and packed-refs.lock (git commit takes it).
-# Denied:  shared config, hooks/, info/ and modules/ (writing a hook, including a submodule's,
-#          means code that runs outside the sandbox the next time Alex runs git), and
-#          config.worktree.
+# Denied:  shared config, config.worktree, commondir, hooks/, info/ and modules/, plus the
+#          worktree's commondir, gitdir, config.worktree and modules/ (through any of them an
+#          agent could make Alex's next git command run its code), and the checkout's .codex/
+#          (Codex hooks there run outside Codex's sandbox; Claude Code protects its own
+#          .claude/ files itself).
 # The grants don't narrow anything further: in a main checkout .git sits inside the writable
 # project dir, and Claude Code grants the common .git to linked-worktree sessions itself.
 # Denying the whole .git and carving these out was tried on 2026-12-25 and doesn't work:
@@ -28,9 +30,9 @@ cd_=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit
 br=$(git symbolic-ref -q --short HEAD 2>/dev/null) || br=""
 
 mkdir -p .claude 2>/dev/null || exit 0
-python3 -I - "$dir/.claude/settings.local.json" "$gd" "$cd_" "$br" <<'PY' || exit 0
-import json, os, sys
-path, gd, cd, br = sys.argv[1:]
+python3 -I - "$dir/.claude/settings.local.json" "$gd" "$cd_" "$br" "$dir" <<'PY' || exit 0
+import json, os, sys, tempfile
+path, gd, cd, br, top = sys.argv[1:]
 try:
     with open(path) as f:
         cfg = json.load(f)
@@ -42,19 +44,21 @@ allow = [gd, f"{cd}/objects", f"{cd}/packed-refs.lock"]
 if br:
     for base in (f"{cd}/refs/heads/{br}", f"{cd}/logs/refs/heads/{br}"):
         allow += [base, base + ".lock"]
-deny = [f"{cd}/config", f"{cd}/hooks", f"{cd}/info", f"{cd}/modules"]
+deny = [f"{cd}/{p}" for p in ("config", "config.worktree", "commondir", "hooks", "info",
+                               "modules")]
 if gd != cd:
-    deny += [f"{gd}/config.worktree", f"{gd}/modules"]
+    deny += [f"{gd}/{p}" for p in ("config.worktree", "commondir", "gitdir", "modules")]
+deny.append(f"{top}/.codex")
 
 def merged(old, new):
-    keep = [p for p in old if not (p == cd or p.startswith(cd + "/"))]
+    keep = [p for p in old if not (p == cd or p.startswith(cd + "/") or p in new)]
     return keep + new
 
 fs["allowWrite"] = merged(fs.get("allowWrite", []), allow)
 fs["denyWrite"] = merged(fs.get("denyWrite", []), deny)
 
-tmp = path + ".tmp"
-with open(tmp, "w") as f:
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix="settings.local.json.")
+with os.fdopen(fd, "w") as f:
     json.dump(cfg, f, indent=2)
     f.write("\n")
 os.replace(tmp, path)
