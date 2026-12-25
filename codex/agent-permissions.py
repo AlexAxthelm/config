@@ -47,7 +47,7 @@ CLAUDE_SETTINGS = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".confi
 ENV = {
     "GIT_AUTHOR_NAME": BOT_NAME, "GIT_AUTHOR_EMAIL": BOT_EMAIL,
     "GIT_COMMITTER_NAME": BOT_NAME, "GIT_COMMITTER_EMAIL": BOT_EMAIL,
-    "GIT_CONFIG_COUNT": "8",
+    "GIT_CONFIG_COUNT": "9",
     "GIT_CONFIG_KEY_0": "commit.gpgsign", "GIT_CONFIG_VALUE_0": "false",
     "GIT_CONFIG_KEY_1": "gc.auto", "GIT_CONFIG_VALUE_1": "0",
     "GIT_CONFIG_KEY_2": "maintenance.auto", "GIT_CONFIG_VALUE_2": "false",
@@ -59,6 +59,8 @@ ENV = {
     "GIT_CONFIG_KEY_5": "credential.https://github.com.useHttpPath", "GIT_CONFIG_VALUE_5": "true",
     "GIT_CONFIG_KEY_6": "url.https://github.com/AlexAxthelm/.insteadOf", "GIT_CONFIG_VALUE_6": "git@github.com:AlexAxthelm/",
     "GIT_CONFIG_KEY_7": "url.https://github.com/AlexAxthelm/.insteadOf", "GIT_CONFIG_VALUE_7": "ssh://git@github.com/AlexAxthelm/",
+    # .git/config is read-only for agents, so git can't record an upstream after a push.
+    "GIT_CONFIG_KEY_8": "push.autoSetupRemote", "GIT_CONFIG_VALUE_8": "false",
     "GIT_TERMINAL_PROMPT": "0",
 }
 TOP = ("# >>> alexaxthelm-agent top (managed by ~/.config/codex/agent-permissions.py) >>>",
