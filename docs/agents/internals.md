@@ -64,9 +64,11 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
   `description` and so on. In a main checkout `.git` sits inside the writable project dir;
   in a linked worktree Claude Code grants the common `.git` itself. The hook's exact grants
   therefore don't narrow anything.
-  - Tried 2026-12-25: denying the whole `.git` with the grants as carve-outs. The hook wrote
-    the deny, but `settings.local.json` was rewritten without it soon after session start
-    (cause unknown; possibly Claude Code). Reverted. Accepted risk: an agent could move or
+  - Tried 2026-12-25: denying the whole `.git` with the grants as carve-outs. It doesn't
+    work: in a linked worktree the deny won over the carve-outs and blocked every commit
+    (two stitchmas agents started in that window couldn't commit until restarted); in the
+    main checkout `settings.local.json` was rewritten without the deny soon after session
+    start (cause unknown). Reverted. Don't retry it. Accepted risk: an agent could move or
     create branches in its repo. It can't run code as Alex or push without a token, and the
     reflog undoes most of it.
 - **Codex:** every Workbench project's `.git`, apart from the "never" list. Codex reads its
