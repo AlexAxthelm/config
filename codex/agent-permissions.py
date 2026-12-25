@@ -193,11 +193,41 @@ def main():
         tmp = cfg.with_suffix(".toml.agent-tmp")
         tmp.write_text(new)
         os.replace(tmp, cfg)
-    if hook and here and here not in known:
+    # Codex read config.toml before this hook ran, so a change that matters to this session
+    # (anything but other repos' git grants) only applies after a restart.
+    others = [r for r in set(repos) | set(known) if r != here]
+    own = git_dir(cwd) if cwd else None
+    if hook and (here and here not in known
+                 or relevant(text, others, here, own) != relevant(new, others, here, own)):
         # SessionStart stdout reaches the model as context.
-        print(f"Note: commit permissions for {here} were just added to Codex's config. "
-              "If git commits are denied in this session, tell Alex to restart it.")
+        print("Agent setup changed after this Codex session loaded its config (identity, "
+              "sandbox or git permissions), so this session runs on the old setup. Before doing "
+              "anything else, tell Alex this session needs a restart, and don't commit until "
+              "`git var GIT_AUTHOR_IDENT` shows alexaxthelm-agent[bot].")
     return 0
+
+
+def git_dir(path):
+    try:
+        out = subprocess.run(["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-dir"],
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def relevant(text, others, here, own):
+    """The config without what doesn't affect this session: the managed repo list, other
+    repos' git grants, and grants for this repo's other worktrees."""
+    keep = []
+    for line in text.splitlines():
+        if line.startswith(REPO_LINE) or any(f'"{r}' in line for r in others):
+            continue
+        if here and f'"{here}/worktrees/' in line and not (own and f'"{own}"' in line
+                                                           or own and f'"{own}/' in line):
+            continue
+        keep.append(line)
+    return "\n".join(keep)
 
 
 if __name__ == "__main__":
