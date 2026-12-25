@@ -14,9 +14,10 @@
 #          config.worktree.
 # The grants don't narrow anything further: in a main checkout .git sits inside the writable
 # project dir, and Claude Code grants the common .git to linked-worktree sessions itself.
-# Denying the whole .git and carving these out was tried on 2026-12-25; the deny didn't
-# survive in settings.local.json. So agents can write the rest of .git (other branch refs
-# included); only the denies above hold. See docs/agents/internals.md.
+# Denying the whole .git and carving these out was tried on 2026-12-25 and doesn't work:
+# in a linked worktree the deny wins and blocks every commit. So agents can write the rest
+# of .git (other branch refs included); only the denies above hold. Don't add the common
+# dir itself to denyWrite. See docs/agents/internals.md.
 # Grants from earlier runs under the same common dir are replaced; other entries are kept.
 # Never blocks the session: any failure exits 0.
 
