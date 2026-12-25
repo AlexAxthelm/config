@@ -15,7 +15,7 @@ set -euo pipefail
 
 OWNER=AlexAxthelm
 APP_ID=6342693
-KEY_REF=${AGENT_APP_KEY_REF:-"op://Personal/alexaxthelm-agent App key/private key"}
+KEY_REF=${AGENT_APP_KEY_REF:-"op://Personal/alexaxthelm-agent App key/notesPlain"}  # a Secure Note holding the .pem
 STATE=${AGENT_TOKEN_DIR:-$HOME/.local/state/agent-tokens}
 API=https://api.github.com
 
