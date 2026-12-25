@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Keep Codex's agent permission profile in step with Workbench's projects.
 
-Codex permission profiles take absolute paths only, and a linked worktree keeps its git
-metadata in the main repo's .git, outside the workspace that Codex lets agents write. So this
-script writes a managed section of $CODEX_HOME/config.toml with:
+A linked worktree keeps its git metadata in the main repo's .git, outside the workspace that
+Codex lets agents write, and Codex keeps the workspace's own .git read-only. So this script
+writes a managed section of $CODEX_HOME/config.toml with:
 
   - default_permissions = "alexaxthelm-agent" (top-level, before any table)
-  - [permissions.alexaxthelm-agent]: extends :workspace. For every known repo, its common .git
-    is writable, except config, hooks/, info/, modules/ and each worktree's config.worktree,
-    which stay read-only (writing a hook = running code outside the sandbox). Credential paths
-    are denied.
+  - [permissions.alexaxthelm-agent]: extends :workspace. For every known repo, only the parts
+    of its .git that commits write are writable (objects, refs, logs, packed-refs, index, HEAD,
+    merge/rebase state, each worktree's metadata dir). Everything else stays read-only,
+    including config, config.worktree, commondir, gitdir, hooks/, info/ and modules/: through
+    those an agent could make Alex's next git command run its code. Each checkout's .claude/,
+    .codex/ and .mcp.json are read-only too (hooks there run outside the sandbox). Paths may
+    use ~. Credential paths are denied.
   - Network on, local servers allowed, domains copied from Claude's allowlist, enforced by
     Codex's network proxy ([features] network_proxy = true; without it the list is ignored).
   - [shell_environment_policy] set = bot git identity, no signing, no auto-maintenance.
@@ -19,11 +22,14 @@ in the managed section. Run as a Codex SessionStart hook (codex/hooks.json) with
 also works by hand: `mise x python@3.12 -- python3 -I ~/.config/codex/agent-permissions.py`.
 
 Everything outside the markers is left alone. The result is parsed with tomllib before it is
-written; if anything looks wrong, the file is left as it was.
+written; if anything looks wrong (including Claude's settings missing or lacking the
+credential denies), the file is left as it was. Concurrent runs are serialized with a lock.
 See ~/.config/docs/agents/internals.md.
 """
+import fcntl
 import json
 import os
+import tempfile
 import re
 import subprocess
 import sys
@@ -39,9 +45,24 @@ from pathlib import Path
 PROFILE = "alexaxthelm-agent"
 BOT_NAME = "alexaxthelm-agent[bot]"
 BOT_EMAIL = "372261628+alexaxthelm-agent[bot]@users.noreply.github.com"
-# Fallback deny list; normally extended from Claude's settings (see claude_sandbox()).
+# Always denied, on top of Claude's denyRead; Claude's settings must also deny these (see
+# claude_sandbox()), or the profile isn't rewritten.
 DENY_READ = ["~/.ssh", "~/.config/gh", "~/.config/shell/exports_private.sh",
              "~/.docker/config.json", "~/.netrc", "~/.Renviron"]
+REQUIRED_DENY = ["~/.ssh", "~/Library", "~/.codex/auth.json"]
+# Files a commit, merge, rebase or cherry-pick writes directly in a checkout's git dir.
+GIT_STATE = ["index", "index.lock", "HEAD", "HEAD.lock", "ORIG_HEAD", "ORIG_HEAD.lock",
+             "FETCH_HEAD", "COMMIT_EDITMSG", "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE",
+             "AUTO_MERGE", "AUTO_MERGE.lock", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
+             "SQUASH_MSG", "logs/HEAD", "logs/HEAD.lock", "rebase-merge", "rebase-apply",
+             "sequencer"]
+GIT_SHARED = ["objects", "refs", "logs/refs", "packed-refs", "packed-refs.lock"]
+GIT_READ_ONLY = ["config", "config.worktree", "commondir", "gitdir", "hooks", "info", "modules"]
+CHECKOUT_READ_ONLY = [".claude", ".codex", ".mcp.json"]
+
+
+class SettingsError(Exception):
+    pass
 CLAUDE_SETTINGS = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".config" / "claude"),
                        "settings.json")
 ENV = {
@@ -95,10 +116,14 @@ def claude_sandbox():
     allow-write, deny-write, deny-read, allow-read)."""
     try:
         sb = json.loads(CLAUDE_SETTINGS.read_text()).get("sandbox", {})
-    except (OSError, ValueError):
-        return [], [], [], DENY_READ, []
+    except (OSError, ValueError) as e:
+        raise SettingsError(f"can't read {CLAUDE_SETTINGS} ({e})")
     fsb = sb.get("filesystem", {})
     domains = sb.get("network", {}).get("allowedDomains", [])
+    missing = [p for p in REQUIRED_DENY if p not in fsb.get("denyRead", [])]
+    if missing or not domains:
+        raise SettingsError(f"{CLAUDE_SETTINGS} lacks " + (
+            f"denyRead entries {missing}" if missing else "network.allowedDomains"))
     deny = list(dict.fromkeys(DENY_READ + fsb.get("denyRead", [])))
     return (domains, fsb.get("allowWrite", []), fsb.get("denyWrite", []), deny,
             fsb.get("allowRead", []))
@@ -116,16 +141,28 @@ def q(s):
 def render_tables(repos, features=True):
     fs = {}
     for c in repos:
-        fs[c] = "write"
-        for sub in ("config", "hooks", "info", "modules"):
+        # Grant only what commits write; the rest of .git stays read-only (a new worktree's
+        # metadata included, until its own session regenerates this).
+        for sub in GIT_SHARED + GIT_STATE:
+            fs[f"{c}/{sub}"] = "write"
+        for sub in GIT_READ_ONLY:
             fs[f"{c}/{sub}"] = "read"
+        checkouts = [Path(c).parent]
         wt = Path(c, "worktrees")
         if wt.is_dir():
-            for w in sorted(wt.iterdir()):
+            for w in sorted(p for p in wt.iterdir() if p.is_dir()):
                 # Explicit per-worktree entry: Codex's built-in read-only rule for the
-                # workspace's own .git beats the repo-wide grant above.
+                # workspace's own .git beats a broader grant.
                 fs[str(w)] = "write"
-                fs[f"{w}/config.worktree"] = "read"
+                for sub in GIT_READ_ONLY:
+                    fs[f"{w}/{sub}"] = "read"
+                try:  # gitdir holds <checkout>/.git
+                    checkouts.append(Path((w / "gitdir").read_text().strip()).parent)
+                except OSError:
+                    pass
+        for co in checkouts:
+            for sub in CHECKOUT_READ_ONLY:
+                fs[f"{co}/{sub}"] = "read"
     domains, allow_write, deny_write, deny_read, allow_read = claude_sandbox()
     for p in allow_write:  # e.g. ~/.npm for the npm cache
         fs[p] = "write"
@@ -158,6 +195,21 @@ def main():
     hook = "--hook" in sys.argv
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     cfg = home / "config.toml"
+    home.mkdir(parents=True, exist_ok=True)
+    # Parallel session starts would otherwise race on read-modify-write.
+    with open(home / "config.toml.agent-lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            return update(cfg, hook)
+        except SettingsError as e:
+            msg = f"agent-permissions: {e}; Codex's agent profile left unchanged."
+            print(msg, file=sys.stderr)
+            if hook:
+                print(msg + " Tell Alex before doing anything else.")
+            return 0
+
+
+def update(cfg, hook):
     text = cfg.read_text() if cfg.exists() else ""
 
     known = re.findall(rf"^{re.escape(REPO_LINE)}(.+)$", text, flags=re.M)
@@ -190,15 +242,17 @@ def main():
         print(f"agent-permissions: generated config does not parse ({e}); left unchanged.", file=sys.stderr)
         return 0
     if new != text:
-        tmp = cfg.with_suffix(".toml.agent-tmp")
-        tmp.write_text(new)
+        fd, tmp = tempfile.mkstemp(dir=cfg.parent, prefix="config.toml.agent-")
+        with os.fdopen(fd, "w") as f:
+            f.write(new)
         os.replace(tmp, cfg)
     # Codex read config.toml before this hook ran, so a change that matters to this session
     # (anything but other repos' git grants) only applies after a restart.
     others = [r for r in set(repos) | set(known) if r != here]
     own = git_dir(cwd) if cwd else None
+    top = toplevel(cwd) if cwd else None
     if hook and (here and here not in known
-                 or relevant(text, others, here, own) != relevant(new, others, here, own)):
+                 or relevant(text, others, here, own, top) != relevant(new, others, here, own, top)):
         # SessionStart stdout reaches the model as context.
         print("Agent setup changed after this Codex session loaded its config (identity, "
               "sandbox or git permissions), so this session runs on the old setup. Before doing "
@@ -216,15 +270,29 @@ def git_dir(path):
     return out.stdout.strip() if out.returncode == 0 else None
 
 
-def relevant(text, others, here, own):
+def toplevel(path):
+    try:
+        out = subprocess.run(["git", "-C", path, "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def relevant(text, others, here, own, top):
     """The config without what doesn't affect this session: the managed repo list, other
-    repos' git grants, and grants for this repo's other worktrees."""
+    repos' git grants, grants for this repo's other worktrees, and other checkouts'
+    read-only .claude/.codex/.mcp.json entries."""
     keep = []
     for line in text.splitlines():
         if line.startswith(REPO_LINE) or any(f'"{r}' in line for r in others):
             continue
-        if here and f'"{here}/worktrees/' in line and not (own and f'"{own}"' in line
-                                                           or own and f'"{own}/' in line):
+        if any(line.endswith(f'/{sub}" = "read"') for sub in CHECKOUT_READ_ONLY) and not (
+                top and line.startswith(f'"{top}/')):
+            continue
+        # In a main checkout own == here, so no worktree line is this session's.
+        mine = own and own != here and (f'"{own}"' in line or f'"{own}/' in line)
+        if here and f'"{here}/worktrees/' in line and not mine:
             continue
         keep.append(line)
     return "\n".join(keep)
