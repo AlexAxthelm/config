@@ -30,6 +30,7 @@ import fcntl
 import json
 import os
 import tempfile
+import time
 import re
 import subprocess
 import sys
@@ -54,8 +55,11 @@ REQUIRED_DENY = ["~/.ssh", "~/Library", "~/.codex/auth.json"]
 GIT_STATE = ["index", "index.lock", "HEAD", "HEAD.lock", "ORIG_HEAD", "ORIG_HEAD.lock",
              "FETCH_HEAD", "COMMIT_EDITMSG", "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE",
              "AUTO_MERGE", "AUTO_MERGE.lock", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
-             "SQUASH_MSG", "logs/HEAD", "logs/HEAD.lock", "rebase-merge", "rebase-apply",
-             "sequencer"]
+             "SQUASH_MSG", "MERGE_AUTOSTASH", "logs/HEAD", "logs/HEAD.lock", "rebase-merge",
+             "rebase-apply", "sequencer", "rr-cache", "shallow", "shallow.lock"]
+# Not grantable by name, so they fail in a main checkout (linked worktrees are fine): the
+# per-process temp files of git stash (index.stash.<pid>) and git commit <paths>
+# (next-index-<pid>.lock). See internals.md.
 GIT_SHARED = ["objects", "refs", "logs/refs", "packed-refs", "packed-refs.lock"]
 GIT_READ_ONLY = ["config", "config.worktree", "commondir", "gitdir", "hooks", "info", "modules"]
 CHECKOUT_READ_ONLY = [".claude", ".codex", ".mcp.json"]
@@ -241,24 +245,108 @@ def update(cfg, hook):
     except tomllib.TOMLDecodeError as e:
         print(f"agent-permissions: generated config does not parse ({e}); left unchanged.", file=sys.stderr)
         return 0
+    # Before writing: this run's own write must not count as a version Codex loaded.
+    loaded = loaded_versions(cfg, text) if hook else []
     if new != text:
         fd, tmp = tempfile.mkstemp(dir=cfg.parent, prefix="config.toml.agent-")
         with os.fdopen(fd, "w") as f:
             f.write(new)
         os.replace(tmp, cfg)
+        save_snapshot(cfg, new)
     # Codex read config.toml before this hook ran, so a change that matters to this session
-    # (anything but other repos' git grants) only applies after a restart.
+    # (anything but other repos' git grants) only applies after a restart. Compare with the
+    # version this session loaded, not the file as it is now: another session's hook may have
+    # rewritten it in between.
+    if not hook:
+        return 0
     others = [r for r in set(repos) | set(known) if r != here]
     own = git_dir(cwd) if cwd else None
     top = toplevel(cwd) if cwd else None
-    if hook and (here and here not in known
-                 or relevant(text, others, here, own, top) != relevant(new, others, here, own, top)):
+    want = relevant(new, others, here, own, top)
+    stale = False
+    for old in loaded:
+        old_known = re.findall(rf"^{re.escape(REPO_LINE)}(.+)$", old or "", flags=re.M)
+        if old is None or (here and here not in old_known) \
+                or relevant(old, others, here, own, top) != want:
+            stale = True
+    if stale:
         # SessionStart stdout reaches the model as context.
         print("Agent setup changed after this Codex session loaded its config (identity, "
               "sandbox or git permissions), so this session runs on the old setup. Before doing "
               "anything else, tell Alex this session needs a restart, and don't commit until "
               "`git var GIT_AUTHOR_IDENT` shows alexaxthelm-agent[bot].")
     return 0
+
+
+HISTORY_KEEP = 50
+
+
+def history_dir(cfg):
+    return cfg.parent / "config.toml.agent-history"
+
+
+def save_snapshot(cfg, text):
+    """Keep each version this script writes, named by time, so a later hook can tell which
+    version a session loaded."""
+    d = history_dir(cfg)
+    d.mkdir(mode=0o700, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.replace(tmp, d / f"{time.time_ns()}.toml")
+    for old in sorted(d.glob("*.toml"), key=lambda p: int(p.stem))[:-HISTORY_KEEP]:
+        old.unlink(missing_ok=True)
+
+
+def codex_start():
+    """Start time (epoch seconds) of the Codex process that ran this hook, or None."""
+    pid = os.getppid()
+    for _ in range(10):
+        try:
+            out = subprocess.run(["ps", "-o", "ppid=,lstart=,comm=", "-p", str(pid)],
+                                 capture_output=True, text=True, timeout=5,
+                                 env={**os.environ, "LC_ALL": "C"}).stdout.split()
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if len(out) < 7:
+            return None
+        if "codex" in os.path.basename(" ".join(out[6:])):
+            try:
+                return time.mktime(time.strptime(" ".join(out[1:6]), "%a %b %d %H:%M:%S %Y"))
+            except ValueError:
+                return None
+        pid = int(out[0])
+        if pid <= 1:
+            return None
+    return None
+
+
+def loaded_versions(cfg, current):
+    """The config versions this Codex session may have loaded at startup. None stands for a
+    version that can't be known (changed outside this script after Codex started)."""
+    start = codex_start()
+    if start is None:
+        return [current]
+    versions = []
+    try:
+        for p in history_dir(cfg).glob("*.toml"):
+            versions.append((int(p.stem) / 1e9, p))
+    except OSError:
+        pass
+    if cfg.exists():
+        versions.append((cfg.stat().st_mtime, cfg))
+    # ps gives whole seconds: a version written in Codex's first second may or may not be the
+    # one it loaded, so check both.
+    before = [v for v in versions if v[0] < start]
+    unsure = [v for v in versions if start <= v[0] < start + 1]
+    picks = ([max(before, key=lambda v: v[0])] if before else []) + unsure
+    out = []
+    for _, p in picks:
+        try:
+            out.append(p.read_text())
+        except OSError:
+            out.append(None)
+    return out or [None]
 
 
 def git_dir(path):
