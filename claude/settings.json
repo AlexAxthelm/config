@@ -59,6 +59,10 @@
       ],
       "denyWrite": [
         "~/.config/agents",
+        "~/.config/claude/settings.json",
+        "~/.config/claude/hooks",
+        "~/.config/claude/skills",
+        "~/.config/claude/CLAUDE.md",
         "~/.config/codex",
         "~/.config/git",
         "~/.config/shell",
