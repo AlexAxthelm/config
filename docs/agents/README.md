@@ -23,13 +23,14 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Read** your projects and most of your home folder | yes | yes |
 | **Write** their worktree and their repo's git data (never git hooks, config, `commondir`, or `.codex/` hooks) | yes, own repo (so they could also move other branches) | only what commits write, in every Workbench project; never `.claude/`, `.codex/` or `.mcp.json` |
 | Change a repo's git **config or hooks** | no | no |
+| Edit your **live config** (`~/.config/shell`, `git`, `codex`, `agents`, `mise`, `nvim`...) | no, read only (they edit a worktree) | no, read only |
 | **Network**: GitHub, npm, PyPI, CRAN, Posit, r-universe, mise | yes | yes |
 | Network: **anywhere else**, from shell commands | blocked | blocked |
 | Run **local servers** (dev servers, ports) | yes | yes |
 | **Docker** (compose, run, build, exec, logs...) | yes, outside the sandbox (accepted risk, see Limits) | no |
 | Docker **push / login** | no | no |
 | Docker **mounts** | only `~/Documents/AlexAxthelm`, `~/Documents/SPD` and system temp folders | n/a |
-| **Workbench** (`bench`): status, messages, new agents, pages, artifacts | yes, through `agent-safe bench ...` (not `run`, `schedule`, `add`, `base`, `icon`, `agent --pr`; `open` only for local pages, diffs and reviews, never files) | no |
+| **Workbench** (`bench`): status, messages, new agents, pages, artifacts | yes, through `agent-safe bench ...` (not `run`, `schedule`, `add`, `base`, `icon`, `page go`, or `agent` with `--base`, `--from`, `--pr` or `--branch`; `open` only for local pages, diffs and reviews, never files) | no |
 | **`gh` CLI** | broken in the sandbox (certificate error); uses `curl` | works |
 | **Read GitHub**: public repos, and RMI repos (read-only token) | yes | yes |
 | **Push and open PRs on your personal repos** | runs `agent-token` itself, after your Touch ID | asks you to run `agent-token`, then pushes |
@@ -115,8 +116,15 @@ a publishing token". If one appears when you haven't just asked an agent to publ
 - **Workbench's Commit/Push/PR buttons ask the agent;** they don't run git as you.
 - **Codex can't message other agents.** It has no way to run anything outside its sandbox,
   and letting it write `bench`'s request files would also let it use `bench run`.
-- **Hooks in a repo's `.claude/settings.json` run outside the sandbox.** Be careful starting
-  agents on branches you didn't write.
+- **An agent can make the next agent run its code.** Hooks in a repo's
+  `.claude/settings.json` (and `.codex/`, `.mcp.json`) run outside the sandbox when a session
+  starts, and agents can move branches, `main` included, without touching files. New agents
+  start from local `main`, so an agent could plant hooks there for the next one. `agent-safe`
+  stops agents choosing a start point, but not this. Until Workbench can start from a commit
+  you vetted: if an agent touched branches, check `git log main` before starting new
+  agents in that repo.
+- **A rebase in progress you didn't start** could run an agent's command when you continue
+  it: `git rebase --abort` instead.
 - **Docker is a way around the sandbox, accepted for now (2026-12-25).** A container can mount
   your repos (Docker shares `~/Documents/AlexAxthelm` and `~/Documents/SPD`) and write their
   `.git/hooks`, which would then run as you. `docker cp` and `docker build` read files on

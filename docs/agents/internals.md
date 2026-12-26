@@ -18,12 +18,11 @@ Keep these true when changing anything here.
    reach RMI repos for writing at all.
 4. **Agents can't widen their own sandbox.** The parts of `.git` that make git run code or
    read config (`config`, `config.worktree`, `commondir`, `gitdir`, `hooks/`, `info/`,
-   `modules/`), the scripts in `agents/bin`, the token state and the checkout's agent
-   config (`.claude/` and `.codex/`, protected for both tools; `.mcp.json` too) are read-only
-   to them. Two exceptions:
-   Docker (see "Outside the sandbox"), and Codex opened on the main `~/.config` checkout,
-   which could edit `claude/settings.json` and the generator (they take effect from its next
-   session). Don't open Codex on the main `~/.config` checkout; use a worktree.
+   `modules/`), the live config that runs as Alex (`agents/`, `codex/`, `claude/settings.json`
+   and `hooks/`, `shell/`, `git/`, `mise/`, `nvim/` and the rest of `denyWrite`), the token
+   state and the checkout's agent config (`.claude/`, `.codex/` and `.mcp.json`, for both
+   tools) are read-only to them; they stay readable. Exceptions: Docker (see "Outside the
+   sandbox"), and branches an agent wrote (see "How much of `.git` agents can write").
 5. **One source of truth.** Network domains and filesystem rules live in
    `claude/settings.json`; the Codex generator copies them.
 
@@ -32,10 +31,10 @@ Keep these true when changing anything here.
 | Piece | File | What it does |
 |---|---|---|
 | Shared policy | `agents/AGENTS.md` | Rules for every agent. Claude reads it via `claude/CLAUDE.md`; `~/.codex/AGENTS.md` is a symlink. |
-| Claude settings | `claude/settings.json` | Sandbox (network allowlist, local ports, deny-read list, write grants), `excludedCommands` (`agent-safe`, `agent-token`, docker subset), `denyWrite` (`~/.config/agents/bin`), bot identity env, `attribution` off. Hot-reloads. |
-| Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes git paths into `.claude/settings.local.json`: this worktree's metadata, shared objects, its branch ref and reflog, locks; denies config, hooks, info and modules. The denies are what matter (see below). |
-| Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: one permission profile that, for every Workbench project, can write only what commits write (objects, refs, logs, packed-refs, index, HEAD, merge/rebase state, each worktree's metadata dir) and keeps the rest of `.git` and each checkout's `.claude/`, `.codex/` and `.mcp.json` read-only; the `network_proxy` feature; domains and filesystem rules copied from Claude; the same env. Refuses to rewrite the profile if Claude's settings are missing or lack the credential denies; concurrent runs are serialized with a lock. |
-| Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. When the generator changed anything this session depends on (everything except other repos' and other worktrees' grants), it prints a notice that reaches the agent, which then tells Alex to restart. |
+| Claude settings | `claude/settings.json` | Sandbox (network allowlist, local ports, deny-read list, write grants), `excludedCommands` (`agent-safe`, `agent-token`, docker subset), `denyWrite` (the live `~/.config` folders that run as Alex), bot identity env, `attribution` off. Hot-reloads. |
+| Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes git paths into `.claude/settings.local.json`: this worktree's metadata, shared objects, its branch ref and reflog, locks; denies config, config.worktree, commondir, gitdir, hooks, info and modules, and the checkout's `.codex/` and `.mcp.json`. The denies are what matter (see below). |
+| Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: one permission profile that, for every Workbench project, can write only what commits write (objects, refs, logs, packed-refs, index, HEAD, merge/rebase state, each worktree's metadata dir) and keeps the rest of `.git` and each checkout's `.claude/`, `.codex/` and `.mcp.json` read-only; the `network_proxy` feature; domains and filesystem rules copied from Claude; the same env. Refuses to rewrite the profile if Claude's settings are missing or lack the credential denies; concurrent runs are serialized with a lock. Keeps each version it writes in `~/.codex/config.toml.agent-history/` (last 50) for the restart notice. |
+| Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. It compares the new config with the version this session loaded (the history entry current when the Codex process started; found by walking up to the `codex` process with `ps`), not with the file as it is now, since another session's hook may have rewritten it meanwhile. When anything this session depends on differs (everything except other repos' and other worktrees' grants), it prints a notice that reaches the agent, which then tells Alex to restart. A config edited by hand after the session started always gets the notice. |
 | Token minter | `agents/bin/agent-token` | Reads the App key from 1Password (`op read`, Touch ID), signs a JWT with openssl, asks GitHub for an installation token limited to the named AlexAxthelm repos (contents + pull requests write, no workflows), writes it to `~/.local/state/agent-tokens/AlexAxthelm/<repo>` (line 1 token, line 2 expiry). |
 | Credential helper | `agents/bin/git-credential-agent` | git credential helper for `github.com/AlexAxthelm/<repo>`. Hands over the token file's token; refuses if it expires within a minute. |
 | Links | `symlink.sh` | Links the Codex files, Claude files for the second account, and the three `agents/bin` scripts into `~/.local/bin`. |
@@ -63,7 +62,8 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
   agent could make Alex's next git command run its code: a rewritten `commondir`, for
   example, points git at a config with `core.fsmonitor` set (shown in a scratch repo,
   2026-12-25). Claude Code also protects a worktree's `.git` file itself. Nothing else in
-  `.git` is known to run code; `hooks`, `config` and `modules` were checked live from a main
+  `.git` is known to run code on its own (rebase state can, once Alex continues the rebase;
+  see below); `hooks`, `config` and `modules` were checked live from a main
   checkout and a worktree, the newer entries only in generated settings.
 - **Everything else, in the agent's own repo:** other branch refs, `packed-refs`,
   `description` and so on. In a main checkout `.git` sits inside the writable project dir;
@@ -73,15 +73,29 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
     work: in a linked worktree the deny won over the carve-outs and blocked every commit
     (two stitchmas agents started in that window couldn't commit until restarted); in the
     main checkout `settings.local.json` was rewritten without the deny soon after session
-    start (cause unknown). Reverted. Don't retry it. Accepted risk: an agent could move or
-    create branches in its repo. It can't run code as Alex or push without a token, and the
-    reflog undoes most of it.
+    start (cause unknown). Reverted. Don't retry it.
+- **Branches an agent wrote are a way to run code.** An agent can move or create branches
+  in its repo (Codex: in every project), `main` included, without touching any files:
+  `commit-tree` plus `update-ref` (shown in a scratch repo, 2026-12-26). A branch can carry
+  `.claude/settings.json` hooks, `.codex/` config or `.mcp.json` servers, which run outside
+  the sandbox when an agent session starts on it. `agent-safe` refuses `agent --base`,
+  `--from`, `--pr` and `--branch`, but Workbench starts a plain `bench agent` (and Alex's
+  own new agents) from the local default branch, so a moved `main` still works. Open: a
+  Workbench-side fix (start from a commit Alex vetted, or don't run a new worktree's hooks
+  until Alex trusts them). Until then, check `git reflog main` if an agent's session
+  surprised you, and be wary of starting agents right after an agent touched branches.
+- **Half-finished rebases are a way to run code too.** An agent can write
+  `rebase-merge/git-rebase-todo`; an `exec <cmd>` line in it runs as Alex when he runs
+  `git rebase --continue` there. Codex can do this in any checkout of any project; Claude in
+  its own repo. If you find a rebase in progress you didn't start, `git rebase --abort`.
 - **Codex:** only what commits write, in every Workbench project: `objects`, `refs`,
   `logs/refs`, `packed-refs`, the checkout state files and each known worktree's metadata
   dir. Everything else in `.git`, including a worktree created after the profile was
   written, stays read-only until a session regenerates it. Codex reads its profile once at
-  startup, so per-branch grants aren't practical: same accepted risk as Claude (moving
-  branches), across projects.
+  startup, so per-branch grants aren't practical: same risk as Claude (branches, rebase
+  state), across projects. In a main checkout, `git stash` and `git commit <paths>` fail
+  under Codex: they write per-process temp files in the git dir (`index.stash.<pid>`,
+  `next-index-<pid>.lock`) that can't be granted by name. Linked worktrees are fine.
 - Claude Code also loads the main checkout's `.claude/settings.local.json` in
   linked-worktree sessions, so their grant lists include the main checkout's too. It makes
   no practical difference given the above.
@@ -97,19 +111,22 @@ run sandboxed.
   arguments. The script checks them, then runs the real `bench` by absolute path with the
   arguments as a list (no shell). Allowed: status, read, send, wait, stop, help, sessions,
   resume, shortcuts, ports, show, notify, usage, pr, projects, page, remove, artifact
-  (`new`, `list`, `guide`), agent (not `--base` or `--pr`), open (`http://localhost`,
-  `127.0.0.1`, `[::1]` pages with no `@` or `\`; `--diff` with a path inside the repo;
-  `--review` with a commit), `schedule list`. `--project` must be a project name, never a
+  (`new`, `list`, `guide`), agent (not `--base`, `--from`, `--pr` or `--branch`), page (not
+  `go`), open (`http://localhost`, `127.0.0.1`, `[::1]` URLs that parse in full: numeric
+  port, only URL characters, no `@` or `\`; `--diff` with a path inside the repo; `--review`
+  with a commit), `schedule list`. `--project` must be a project name, never a
   folder, on every subcommand.
   Refused: `run` (arbitrary commands), `schedule` (unattended agents), `add` (the Codex
   generator grants `.git` writes to every project), `base` (could hide changes from the
-  review diff), `agent --base` and `agent --pr` (start an agent on a branch Alex hasn't
-  vetted, a stranger's fork included, whose `.claude/settings.json` hooks would run outside
-  the sandbox), `icon` (copies any file into a project), `open <file>` and
-  `artifact open` (Workbench has Full Disk Access, and an earlier "inside the worktree"
-  check could be fooled: git decides the worktree, and an agent can make a repo whose
-  worktree is `$HOME`), and `tailscale-port`, `rename`, `pin`, `unpin` (no use).
-  `~/.config/agents/bin` is in `denyWrite` (Codex: `"read"`), so agents can't edit the
+  review diff), `agent --base`/`--from` (aliases), `--pr` and `--branch` (start an agent on
+  code Alex hasn't vetted, a stranger's fork included, whose `.claude/settings.json` hooks
+  would run outside the sandbox; `--branch` checks out a branch if it already exists),
+  `icon` (copies any file into a project), `open <file>`, `artifact open` and `page go`
+  (Workbench has Full Disk Access; an earlier "inside the worktree" check could be fooled,
+  since git decides the worktree; `page go` could send an artifact's `file://` tab to any
+  file), a URL Workbench can't parse (it falls back to treating it as a file path, so
+  `http://localhost:abc` could open a symlink named `http:/localhost:abc`), and `tailscale-port`, `rename`, `pin`, `unpin` (no use).
+  `~/.config/agents` is in `denyWrite` (Codex: `"read"`), so agents can't edit the
   scripts that run outside their sandbox. Codex can't use `agent-safe`: it has no way to run
   a command outside its sandbox (see below).
 - **docker:** everyday subcommands (ps, images, compose, logs, build, run, exec, cp, ...).
@@ -183,8 +200,10 @@ Photos, Keychains...).
   network on an agent's behalf.
 - **Let the bot publish to another personal repo:** add the repo to the App's installation
   (GitHub → Settings → Applications → alexaxthelm-agent → Configure).
-- **Agents can't edit** `claude/settings.json` in place (the sandbox write-denies it); they
-  edit it in a worktree and Alex merges.
+- **Agents can't edit** the live config in place (`denyWrite`: `claude/settings.json`,
+  `agents/`, `codex/`, `shell/`, `git/` and more); they can read it, and edit it in a
+  worktree for Alex to merge. A new folder under `~/.config` whose contents run as Alex
+  belongs in `denyWrite` too.
 
 ## How to verify
 
@@ -233,7 +252,11 @@ Docker (Claude): `docker run --rm -v ~/.config:/w alpine ls /w` is refused ("not
 - **Bot-authored PRs** skip workflows that skip bots (a common Dependabot guard).
   stitchmas-2026 allow-lists `alexaxthelm-agent[bot]`.
 - **Docker** and the non-shell channels: see "Outside the sandbox".
-- **Codex on the main `~/.config` checkout** could edit its own rules: see invariant 4.
+- **Branches and rebase state an agent wrote** can run code: see "How much of `.git`
+  agents can write".
+- **`~/.npm` is writable** (npm's cache), so an agent could plant a package in `~/.npm/_npx`
+  that runs the next time Alex uses `npx`. `~/.config/configstore` and `~/.config/op` are
+  readable. Open: Alex to decide.
 - **Artifacts can be swapped for symlinks.** An agent can create an artifact, then replace
   the file with a symlink to something it can't read; Workbench reloads the tab and shows
   the target with its Full Disk Access. No wrapper check can stop a swap after the fact;
@@ -245,10 +268,8 @@ Docker (Claude): `docker run --rm -v ~/.config:/w alpine ls /w` is refused ("not
   already had an authorized CLI session, or the signout failed, a run might not prompt. The
   pilot prompted every time; not tested beyond that.
 - **The 1Password prompt names the session, not the repo or scope.**
-- **`bench page`** acts on browser tabs as Workbench; `bench open` is limited by
-  `agent-safe`.
-- **Hooks in a branch's `.claude/settings.json`** run outside the sandbox, so
-  `bench agent --base <untrusted branch>` could escape. Being handled in Workbench.
+- **`bench page`** acts on browser tabs as Workbench (after Alex allows it per tab);
+  `agent-safe` refuses `page go`, and `bench open` is limited by `agent-safe`.
 - **Workbench's Push/Commit/PR buttons** type a prompt into the agent tab; they never run git.
   Clicking Push looked like a no-op in testing; cause unknown.
 
@@ -258,6 +279,8 @@ Docker (Claude): `docker run --rm -v ~/.config:/w alpine ls /w` is refused ("not
   ID each use), or have Alex push. Decide after New Year 2027.
 - **Workbench's own PR lookups** need a GitHub credential visible to the app, not to agent
   shells. Unresolved.
+- **Starting agents on vetted code:** Workbench should start agents from a commit Alex
+  vetted, or not run a new worktree's hooks until he trusts them (see branches above).
 - **App-side blocks in Workbench:** `icon` and `base` belong with `run` as blocked for agent
   tabs.
 - **Codex and `agent-token`:** Codex can't run it; Alex does.
