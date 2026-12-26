@@ -12,8 +12,8 @@
 # Denied:  shared config, config.worktree, commondir, hooks/, info/ and modules/, plus the
 #          worktree's commondir, gitdir, config.worktree and modules/ (through any of them an
 #          agent could make Alex's next git command run its code), and the checkout's .codex/
-#          (Codex hooks there run outside Codex's sandbox; Claude Code protects its own
-#          .claude/ files itself).
+#          and .mcp.json (Codex hooks and MCP servers run outside the sandbox; Claude Code
+#          protects its own .claude/ files itself).
 # The grants don't narrow anything further: in a main checkout .git sits inside the writable
 # project dir, and Claude Code grants the common .git to linked-worktree sessions itself.
 # Denying the whole .git and carving these out was tried on 2026-12-25 and doesn't work:
@@ -48,7 +48,7 @@ deny = [f"{cd}/{p}" for p in ("config", "config.worktree", "commondir", "hooks",
                                "modules")]
 if gd != cd:
     deny += [f"{gd}/{p}" for p in ("config.worktree", "commondir", "gitdir", "modules")]
-deny.append(f"{top}/.codex")
+deny += [f"{top}/.codex", f"{top}/.mcp.json"]
 
 def merged(old, new):
     keep = [p for p in old if not (p == cd or p.startswith(cd + "/") or p in new)]
