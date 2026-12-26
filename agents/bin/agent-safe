@@ -16,16 +16,19 @@ BENCH=/Applications/Workbench.app/Contents/Resources/bench-cli/bench
 
 die() { printf 'agent-safe: %s\n' "$*" >&2; exit 2; }
 
-# Workbench loads URLs outside the sandbox's network filter, so only local pages.
+# Workbench loads URLs outside the sandbox's network filter, so only local pages. The
+# whole URL must parse: Workbench treats one it can't parse (a port that isn't a number,
+# say) as a file path, and would show that file.
 check_url() {
   case "$1" in
     *[@\\]*) die "no @ or backslash in a URL: $1" ;;
   esac
-  case "$1" in
-    http://localhost | http://localhost[:/]* | http://127.0.0.1 | http://127.0.0.1[:/]* \
-      | 'http://[::1]' | 'http://[::1]'[:/]*) ;;
-    *) die "only http://localhost pages: $1" ;;
-  esac
+  # Only characters a URL may hold unencoded, so no parser has a reason to give up on it.
+  local re='^http://(localhost|127\.0\.0\.1|\[::1\])(:([0-9]{1,5}))?([/?#][A-Za-z0-9._~!$&()*+,;=:/?#%-]*)?$'
+  [[ "$1" =~ $re ]] || die "only http://localhost pages: $1"
+  if [ -n "${BASH_REMATCH[3]}" ] && [ $((10#${BASH_REMATCH[3]})) -gt 65535 ]; then
+    die "port out of range: $1"
+  fi
 }
 
 # --project names a Workbench project; a folder path could start agents anywhere.
@@ -52,13 +55,31 @@ bench_policy() {
   local a prev
   case "$sub" in
     status | send | read | wait | stop | help | sessions | resume | shortcuts | ports \
-      | show | notify | usage | pr | projects | page | remove) ;;
+      | show | notify | usage | pr | projects | remove) ;;
+    page)
+      # Not go: it can send an artifact's file:// tab to any file on disk, which Workbench
+      # (Full Disk Access) would load and page read would return.
+      prev=""
+      for a in "$@"; do
+        case "$prev" in --project | --tab | --timeout) prev=""; continue ;; esac
+        case "$a" in
+          --project | --tab | --timeout) prev=$a; continue ;;
+          --*) continue ;;
+        esac
+        case "$a" in
+          shot | read | console | click | type | wait) break ;;
+          *) die "bench page: only shot, read, console, click, type and wait for agents" ;;
+        esac
+      done
+      ;;
     agent)
-      # Both start an agent on code Alex hasn't vetted, whose .claude/settings.json hooks
-      # would run outside the sandbox (--pr can be a stranger's fork).
+      # Each picks the code the new agent starts on: --base/--from (aliases) and --pr pick
+      # a start point, and --branch checks out a branch if it already exists. A branch an
+      # agent wrote could carry .claude/settings.json hooks that run outside the sandbox.
       for a in "$@"; do
         case "$a" in
-          --base | --base=* | --pr | --pr=*) die "bench agent ${a%%=*} is Alex's to choose" ;;
+          --base | --base=* | --from | --from=* | --pr | --pr=* | --branch | --branch=*)
+            die "bench agent ${a%%=*} is Alex's to choose" ;;
         esac
       done
       ;;
