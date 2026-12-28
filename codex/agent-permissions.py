@@ -237,11 +237,13 @@ def update(cfg, hook):
 
     known = re.findall(rf"^{re.escape(REPO_LINE)}(.+)$", text, flags=re.M)
     cwd = None
+    payload = {}
     if hook:
         try:
-            cwd = json.load(sys.stdin).get("cwd")
+            payload = json.load(sys.stdin)
+            cwd = payload.get("cwd")
         except (ValueError, AttributeError):
-            cwd = None
+            payload, cwd = {}, None
     candidates = known + bench_paths() + ([cwd] if cwd else [])
     repos = sorted({c for p in candidates if (c := common_dir(p))})
     here = common_dir(cwd) if cwd else None
@@ -292,6 +294,16 @@ def update(cfg, hook):
         if old is None or (here and here not in old_known) \
                 or relevant(old, others, here, own, top) != want:
             stale = True
+    active = session_profile(payload.get("transcript_path") if isinstance(payload, dict) else None)
+    if active and active != PROFILE:
+        # A resumed conversation keeps the permission profile it started with (seen
+        # 2026-12-28: a conversation from before this profile existed still ran ":workspace").
+        print(f"This Codex conversation runs with the permission profile {active!r}, not "
+              f"{PROFILE!r}: resumed conversations keep the profile they started with, so it "
+              "lacks the agent sandbox rules. Before doing anything else, tell Alex this tab "
+              "needs a fresh conversation (not a resumed one), and don't commit or run other "
+              "commands until then.")
+        return 0
     if stale:
         # SessionStart stdout reaches the model as context.
         print("Agent setup changed after this Codex session loaded its config (identity, "
@@ -368,6 +380,32 @@ def loaded_versions(cfg, current):
         except OSError:
             out.append(None)
     return out or [None]
+
+
+def session_profile(transcript):
+    """The permission profile id the conversation last ran with, from its transcript, or
+    None for a new conversation or one that can't be read."""
+    if not transcript:
+        return None
+    try:
+        with open(transcript, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - (4 << 20)))  # the last turn_context is near the end
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        if b'"turn_context"' not in line:
+            continue
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if o.get("type") == "turn_context":
+            prof = (o.get("payload") or {}).get("active_permission_profile") or {}
+            return prof.get("id")
+    return None
 
 
 def git_dir(path):
