@@ -262,8 +262,9 @@ Docker (Claude): `docker run --rm -v ~/.config:/w alpine ls /w` is refused ("not
 - **Docker** and the non-shell channels: see "Outside the sandbox".
 - **Branches and rebase state an agent wrote** can run code: see "How much of `.git`
   agents can write".
-- **`~/.config/configstore` and `~/.config/op` are readable** (npm tools and the 1Password
-  CLI keep account details there). Open.
+- **`~/.config/configstore` is readable** (it holds only update-notifier timestamps).
+  `~/.config/op` (1Password CLI state and socket) is denied; only `agent-token` uses `op`,
+  and it runs outside the sandbox.
 - **Artifacts can be swapped for symlinks.** An agent can create an artifact, then replace
   the file with a symlink to something it can't read; Workbench reloads the tab and shows
   the target with its Full Disk Access. No wrapper check can stop a swap after the fact;

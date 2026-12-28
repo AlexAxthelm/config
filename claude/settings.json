@@ -103,7 +103,8 @@
         "~/.vault-token",
         "~/.terraform.d/credentials.tfrc.json",
         "~/.terraformrc",
-        "~/.gnupg"
+        "~/.gnupg",
+        "~/.config/op"
       ],
       "allowRead": [
         "~/Library/Caches",

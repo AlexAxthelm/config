@@ -46,7 +46,7 @@ What agents' shell commands **can't read**: `~/.ssh`, 1Password, your Keychain, 
 (apart from Caches, Developer, Fonts, Python, R), the Photos library, shell history,
 `~/.claude.json`, `~/.config/gh`, `exports_private.sh`, `~/.docker/config.json`,
 `~/.codex/auth.json`, `~/.netrc`, `~/.Renviron`, and the AWS, Google Cloud, Azure, Okta,
-Vault, Terraform and GnuPG credential folders.
+Vault, Terraform and GnuPG credential folders, and the 1Password CLI's `~/.config/op`.
 
 **The sandbox covers shell commands only.** Web fetches and searches, MCP servers (Atlassian,
 Microsoft 365), the browser and computer-use tools aren't limited by it; neither are Docker
