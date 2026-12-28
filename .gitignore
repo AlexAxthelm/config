@@ -49,3 +49,4 @@ homebrew/trust.json
 
 # 1Password CLI config and shell-plugin item references
 op/
+__pycache__/
