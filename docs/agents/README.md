@@ -37,7 +37,8 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Push and open PRs on your personal repos** | runs `agent-token` itself, after your Touch ID | asks you to run `agent-token`, then pushes |
 | Push to **work (RMI) repos** | no, tells you when a branch is ready | no |
 | Change **workflow files** (`.github/workflows`) on GitHub | no, GitHub refuses the push; you push those | no |
-| **Merge, approve, release, comment** | told not to, but the token could merge (see Limits) | same |
+| **Comment on PRs** you asked for on personal repos (review replies, e.g. to Copilot) | yes, with the bot token | same |
+| **Merge, approve, release**, comment on issues or others' PRs | told not to, but the token could (see Limits) | same |
 
 Commands outside the sandbox (Docker, `agent-safe`, `agent-token`) only skip it when typed
 plainly: with a pipe, redirect, `$(...)` or `VAR=value` in front they run sandboxed and fail.
@@ -148,8 +149,8 @@ worktree, `symlink.sh` run, and the Brewfile installed (it brings `mise`,
   one approval, with yourself allowed to bypass.
 - **While a token is live, any agent can use it.** The token file is readable by every
   agent, Claude or Codex, in any project, for its hour, so another agent could push to that
-  repo too. And Pull requests: write also lets the bot comment on and review PRs, which
-  agents are only told not to do.
+  repo too. And Pull requests: write also lets the bot approve PRs and comment anywhere,
+  which agents are only told not to do.
 - **Bot PRs can skip workflows.** Workflows that skip bot-authored PRs (a common guard against
   Dependabot) skip agent PRs too. stitchmas-2026 allow-lists `alexaxthelm-agent[bot]` in
   `build-and-publish.yml`; other repos may need the same.

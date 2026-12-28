@@ -43,7 +43,10 @@ Do the same if a startup message says your setup changed.
 - **Work repos (everything else):** you can't push there for now. When a branch is ready, tell
   me and I'll push it. Never open PRs on work repos; I do that.
 - Never merge, approve, or release anything.
-- No GitHub comments, review replies or issue comments for now, on any repo.
+- **Comments:** on personal repos, on a PR I asked for, you may reply in review threads and
+  post PR comments, for example answering Copilot or explaining a fix. Never approve, request
+  changes, resolve threads on my behalf, merge, or comment on issues or other people's PRs.
+  Work repos: no comments.
 
 ## Other external services: ask first
 

@@ -292,8 +292,8 @@ Docker (Claude): `docker run --rm -v ~/.config:/w alpine ls /w` is refused ("not
   the target with its Full Disk Access. No wrapper check can stop a swap after the fact;
   Workbench refusing symlinks (part of the agent-requests work) would.
 - **Live tokens are shared.** Every agent can read every token file for its hour, so any
-  agent could push to that repo meanwhile. Pull requests: write also allows PR comments and
-  reviews, which only AGENTS.md forbids.
+  agent could push to that repo meanwhile. Pull requests: write also allows reviews
+  (approve, request changes) and comments on any PR, which only AGENTS.md limits.
 - **agent-token's Touch ID on every run** relies on `op signout` after each read. If 1Password
   already had an authorized CLI session, or the signout failed, a run might not prompt. The
   pilot prompted every time; not tested beyond that.
