@@ -39,7 +39,9 @@ fail() {
 }
 
 mkdir -p .claude 2>/dev/null || fail "couldn't create .claude"
-python3 -I - "$dir/.claude/settings.local.json" "$gd" "$cd_" "$br" "$dir" <<'PY' || fail "the settings writer failed"
+# The system Python, not whatever python3 is on PATH: a mise shim there would load this
+# checkout's mise config (which agents can edit) outside the sandbox before -I applies.
+/usr/bin/python3 -I - "$dir/.claude/settings.local.json" "$gd" "$cd_" "$br" "$dir" <<'PY' || fail "the settings writer failed"
 import json, os, sys, tempfile
 path, gd, cd, br, top = sys.argv[1:]
 try:
