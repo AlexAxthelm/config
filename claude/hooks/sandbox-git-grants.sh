@@ -21,7 +21,8 @@
 # of .git (other branch refs included); only the denies above hold. Don't add the common
 # dir itself to denyWrite. See docs/agents/internals.md.
 # Grants from earlier runs under the same common dir are replaced; other entries are kept.
-# Never blocks the session: any failure exits 0.
+# Never blocks the session: it always exits 0. Outside a git repo it does nothing. If it
+# can't write the grants, it tells the agent to stop, since the denies would be missing.
 
 dir=${CLAUDE_PROJECT_DIR:-$PWD}
 cd "$dir" 2>/dev/null || exit 0
@@ -29,8 +30,16 @@ gd=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null) || exit 0
 cd_=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 br=$(git symbolic-ref -q --short HEAD 2>/dev/null) || br=""
 
-mkdir -p .claude 2>/dev/null || exit 0
-python3 -I - "$dir/.claude/settings.local.json" "$gd" "$cd_" "$br" "$dir" <<'PY' || exit 0
+# SessionStart output goes into the agent's context.
+fail() {
+  echo "Agent setup problem: the git sandbox protections for this worktree weren't written" \
+    "($1). Git config and hooks may be writable. Stop: don't commit or touch .git, and tell" \
+    "Alex that the sandbox-git-grants hook failed and the session needs fixing."
+  exit 0
+}
+
+mkdir -p .claude 2>/dev/null || fail "couldn't create .claude"
+python3 -I - "$dir/.claude/settings.local.json" "$gd" "$cd_" "$br" "$dir" <<'PY' || fail "the settings writer failed"
 import json, os, sys, tempfile
 path, gd, cd, br, top = sys.argv[1:]
 try:
