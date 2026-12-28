@@ -298,35 +298,18 @@ def save_snapshot(cfg, text):
         old.unlink(missing_ok=True)
 
 
-def codex_start():
-    """Start time (epoch seconds) of the Codex process that ran this hook, or None."""
-    pid = os.getppid()
-    for _ in range(10):
-        try:
-            out = subprocess.run(["ps", "-o", "ppid=,lstart=,comm=", "-p", str(pid)],
-                                 capture_output=True, text=True, timeout=5,
-                                 env={**os.environ, "LC_ALL": "C"}).stdout.split()
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-        if len(out) < 7:
-            return None
-        if "codex" in os.path.basename(" ".join(out[6:])):
-            try:
-                return time.mktime(time.strptime(" ".join(out[1:6]), "%a %b %d %H:%M:%S %Y"))
-            except ValueError:
-                return None
-        pid = int(out[0])
-        if pid <= 1:
-            return None
-    return None
+# Codex loads config.toml just before it runs SessionStart hooks. Versions written within
+# this many seconds before the hook may postdate what the session loaded, so the hook checks
+# them too. (Process start times don't work: Codex can host sessions in a long-running
+# app-server daemon.)
+LOAD_WINDOW = 15
 
 
 def loaded_versions(cfg, current):
-    """The config versions this Codex session may have loaded at startup. None stands for a
-    version that can't be known (changed outside this script after Codex started)."""
-    start = codex_start()
-    if start is None:
-        return [current]
+    """The config versions this Codex session may have loaded at startup: the newest one
+    written before the load window, and any written during it. None stands for a version
+    that can't be known."""
+    start = time.time() - LOAD_WINDOW
     versions = []
     try:
         for p in history_dir(cfg).glob("*.toml"):
@@ -335,10 +318,8 @@ def loaded_versions(cfg, current):
         pass
     if cfg.exists():
         versions.append((cfg.stat().st_mtime, cfg))
-    # ps gives whole seconds: a version written in Codex's first second may or may not be the
-    # one it loaded, so check both.
     before = [v for v in versions if v[0] < start]
-    unsure = [v for v in versions if start <= v[0] < start + 1]
+    unsure = [v for v in versions if v[0] >= start]
     picks = ([max(before, key=lambda v: v[0])] if before else []) + unsure
     out = []
     for _, p in picks:
