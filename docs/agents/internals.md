@@ -34,7 +34,7 @@ Keep these true when changing anything here.
 | Claude settings | `claude/settings.json` | Sandbox (network allowlist, local ports, deny-read list, write grants), `excludedCommands` (`agent-safe`, `agent-token`, docker subset), `denyWrite` (the live `~/.config` folders that run as Alex), bot identity env, `attribution` off. Hot-reloads. |
 | Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes git paths into `.claude/settings.local.json`: this worktree's metadata, shared objects, its branch ref and reflog, locks; denies config, config.worktree, commondir, gitdir, hooks, info and modules, and the checkout's `.codex/` and `.mcp.json`. The denies are what matter (see below). |
 | Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: one permission profile that, for every Workbench project, can write only what commits write (objects, refs, logs, packed-refs, index, HEAD, merge/rebase state, each worktree's metadata dir) and keeps the rest of `.git` and each checkout's `.claude/`, `.codex/` and `.mcp.json` read-only; the `network_proxy` feature; domains and filesystem rules copied from Claude; the same env. Refuses to rewrite the profile if Claude's settings are missing or lack the credential denies; concurrent runs are serialized with a lock. Keeps each version it writes in `~/.codex/config.toml.agent-history/` (last 50) for the restart notice. |
-| Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. It compares the new config with the versions this session may have loaded, not with the file as it is now, since another session's hook may have rewritten it meanwhile: the newest history entry from before the last 15 seconds, and any written since (Codex loads config just before the hook runs). Process start times don't work: Codex can host sessions in a long-running app-server daemon. A Codex tab restarted within 15 seconds of a generator run gets one needless notice. When anything this session depends on differs (everything except other repos' and other worktrees' grants), it prints a notice that reaches the agent, which then tells Alex to restart. A config edited by hand after the session started always gets the notice. |
+| Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. It compares the new config with the versions this session may have loaded, not with the file as it is now, since another session's hook may have rewritten it meanwhile: the newest history entry from before the last 15 seconds, and any written since (Codex loads config just before the hook runs). Process start times don't work: Codex can host sessions in a long-running app-server daemon. A Codex tab restarted within 15 seconds of a generator run gets one needless notice. When anything this session depends on differs (everything except other repos' and other worktrees' grants), it prints a notice that reaches the agent, which then tells Alex to restart. A config edited by hand within those 15 seconds also gets the notice. The notice stays in the session's conversation, so a resumed session (a Workbench restart can resume) may keep repeating an old one; start it fresh instead. |
 | Token minter | `agents/bin/agent-token` | Reads the App key from 1Password (`op read`, Touch ID), signs a JWT with openssl, asks GitHub for an installation token limited to the named AlexAxthelm repos (contents + pull requests write, no workflows), writes it to `~/.local/state/agent-tokens/AlexAxthelm/<repo>` (line 1 token, line 2 expiry). |
 | Credential helper | `agents/bin/git-credential-agent` | git credential helper for `github.com/AlexAxthelm/<repo>`. Hands over the token file's token; refuses if it expires within a minute. |
 | Links | `symlink.sh` | Links the Codex files, Claude files for the second account, and the three `agents/bin` scripts into `~/.local/bin`. |
@@ -80,9 +80,10 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
   `.claude/settings.json` hooks, `.codex/` config or `.mcp.json` servers, which run outside
   the sandbox when an agent session starts on it. `agent-safe` refuses `agent --base`,
   `--from`, `--pr` and `--branch`, but Workbench starts a plain `bench agent` (and Alex's
-  own new agents) from the local default branch, so a moved `main` still works. Open: a
-  Workbench-side fix (start from a commit Alex vetted, or don't run a new worktree's hooks
-  until Alex trusts them). Until then, check `git reflog main` if an agent's session
+  own new agents) from the local default branch, so a moved `main` still works. Nothing
+  local stops this: the startup hooks run alongside a planted hook, not before it. Accepted
+  for now (2026-12-28); the fix would be in Workbench (start from a commit Alex vetted, or
+  don't run a new worktree's hooks until Alex trusts them). Meanwhile, check `git reflog main` if an agent's session
   surprised you, and be wary of starting agents right after an agent touched branches.
 - **Half-finished rebases are a way to run code too.** An agent can write
   `rebase-merge/git-rebase-todo`; an `exec <cmd>` line in it runs as Alex when he runs
@@ -187,7 +188,8 @@ Photos, Keychains...).
 - Codex can't use docker (not excluded from its sandbox).
 - `gh` works under Codex; under Claude's sandbox it fails TLS verification
   (`x509 OSStatus -26276`). Claude agents use `curl` with the token, or `bench pr`.
-- Codex needs one restart per new worktree, and one after the generator changes.
+- Codex needs one restart per new worktree, and one after the generator changes. Restart it
+  fresh, not resumed, if it keeps repeating an old restart notice.
 - Codex enforces the domain list only with `[features] network_proxy = true`. The generator
   writes it, unless `config.toml` already has its own `[features]` table; then it warns.
 - `bench send` can't reach a Codex tab that wasn't started with Workbench's hooks.
@@ -284,8 +286,9 @@ Docker (Claude): `docker run --rm -v ~/.config:/w alpine ls /w` is refused ("not
   ID each use), or have Alex push. Decide after New Year 2027.
 - **Workbench's own PR lookups** need a GitHub credential visible to the app, not to agent
   shells. Unresolved.
-- **Starting agents on vetted code:** Workbench should start agents from a commit Alex
-  vetted, or not run a new worktree's hooks until he trusts them (see branches above).
+- **Starting agents on vetted code** (deferred 2026-12-28): Workbench could start agents
+  from a commit Alex vetted, or not run a new worktree's hooks until he trusts them (see
+  branches above).
 - **App-side blocks in Workbench:** `icon` and `base` belong with `run` as blocked for agent
   tabs.
 - **Codex and `agent-token`:** Codex can't run it; Alex does.

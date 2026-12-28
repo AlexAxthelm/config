@@ -21,10 +21,11 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Commit** in their worktree, as the bot, no prompts | yes | yes (a new worktree's first session needs one restart) |
 | **Amend or rebase** their own commits until pushed | yes | yes |
 | **Read** your projects and most of your home folder | yes | yes |
-| **Write** their worktree and their repo's git data (never git hooks, config, `commondir`, or `.codex/` hooks) | yes, own repo (so they could also move other branches) | only what commits write, in every Workbench project; never `.claude/`, `.codex/` or `.mcp.json` |
+| **Write** their worktree and their repo's git data (never git hooks, config or `commondir`, nor the checkout's `.codex/` or `.mcp.json`) | yes, own repo (so they could also move other branches) | only what commits write, in every Workbench project; never `.claude/` either |
 | Change a repo's git **config or hooks** | no | no |
 | Edit your **live config** (`~/.config/shell`, `git`, `codex`, `agents`, `mise`, `nvim`...) | no, read only (they edit a worktree) | no, read only |
 | **Network**: GitHub, npm, PyPI, CRAN, Posit, r-universe, mise | yes | yes |
+| **npm** installs and `npx` | yes, with their own cache (`~/.cache/agent-npm`); your `~/.npm` is read-only to them | same |
 | Network: **anywhere else**, from shell commands | blocked | blocked |
 | Run **local servers** (dev servers, ports) | yes | yes |
 | **Docker** (compose, run, build, exec, logs...) | yes, outside the sandbox (accepted risk, see Limits) | no |
@@ -91,6 +92,10 @@ a publishing token". If one appears when you haven't just asked an agent to publ
   the old setup (one Codex session was still committing as you, with signing on). Agents now
   check `git var GIT_AUTHOR_IDENT` before their first commit and tell you if they need a
   restart. Codex also says so at startup when its setup script had to change the config.
+  Restarting a Workbench tab can resume the old conversation, old notices included: if a
+  restarted Codex tab keeps saying it needs a restart, close it and start a fresh one. Wait
+  15 seconds after running the generator before restarting, or you'll get one needless
+  notice.
 - **A tool fails with "Operation not permitted":** first find out whether it was reading,
   writing or connecting to a socket. Only a failed *read* of a tool folder (like
   `~/Library/Caches`) is fixed by an `allowRead` carve-out. A write or socket failure means
@@ -120,9 +125,10 @@ a publishing token". If one appears when you haven't just asked an agent to publ
   `.claude/settings.json` (and `.codex/`, `.mcp.json`) run outside the sandbox when a session
   starts, and agents can move branches, `main` included, without touching files. New agents
   start from local `main`, so an agent could plant hooks there for the next one. `agent-safe`
-  stops agents choosing a start point, but not this. Until Workbench can start from a commit
-  you vetted: if an agent touched branches, check `git log main` before starting new
-  agents in that repo.
+  stops agents choosing a start point, but not this, and the startup scripts can't either
+  (a planted hook runs alongside them, not after). You accepted this for now (2026-12-28);
+  the fix would be Workbench starting agents from a commit you vetted. Meanwhile: if an
+  agent touched branches, check `git log main` before starting new agents in that repo.
 - **A rebase in progress you didn't start** could run an agent's command when you continue
   it: `git rebase --abort` instead.
 - **Docker is a way around the sandbox, accepted for now (2026-12-25).** A container can mount
