@@ -42,3 +42,7 @@ Do the same if a startup message says your setup changed.
 The sandbox and credential setup will make some things fail: pushing, reading credentials,
 unknown network hosts, some git paths. That's intended. Stop and tell me what you were trying
 to do. Don't route around it with another tool, script, or API.
+
+Codex: you can't use Workbench's `bench` (it fails with `mkdir: …/Library: Operation not
+permitted`), and asking to run a command outside the sandbox never works. Don't retry; tell
+me what you wanted `bench` to do, and I'll do it or ask a Claude agent to.
