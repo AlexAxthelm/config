@@ -32,6 +32,7 @@ import os
 import tempfile
 import time
 import re
+import shutil
 import subprocess
 import sys
 
@@ -111,10 +112,18 @@ def common_dir(path):
     return d if out.returncode == 0 and d.endswith(".git") and os.path.isdir(d) else None
 
 
+BENCH = "/Applications/Workbench.app/Contents/Resources/bench-cli/bench"
+
+
 def bench_paths():
+    # Workbench puts bench on PATH only in its own terminals; a manual run elsewhere needs
+    # the full path, or new projects are silently left out.
+    exe = shutil.which("bench") or BENCH
     try:
-        out = subprocess.run(["bench", "projects"], capture_output=True, text=True, timeout=15)
+        out = subprocess.run([exe, "projects"], capture_output=True, text=True, timeout=15)
     except (OSError, subprocess.TimeoutExpired):
+        print("agent-permissions: couldn't ask Workbench for its projects; only repos already "
+              "known (and this session's) are included.", file=sys.stderr)
         return []
     return [line.rsplit("\t", 1)[-1].strip() for line in out.stdout.splitlines() if "\t" in line]
 
