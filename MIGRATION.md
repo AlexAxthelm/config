@@ -62,8 +62,8 @@ own versions on demand — do **not** copy version lists from the old Mac.
       git -C ~/Documents/AlexAxthelm/config worktree add ~/.config main
       ```
       Move anything you still need from `~/.config.pre-setup` back in, then delete it.
-- [ ] Run `symlink.sh` **from `~/.config`** (it links its own folder):
-      `cd ~/.config && ./symlink.sh` → creates `~/.zshenv`, `~/.zshrc`, `~/.cspell.json`,
+- [ ] Run `~/.config/symlink.sh` (it always links from `~/.config`, and refuses to run until
+      that's the live worktree) → creates `~/.zshenv`, `~/.zshrc`, `~/.cspell.json`,
       `~/.finicky.js`, the Codex links and the agent helpers in `~/.local/bin`.
       (`~/.zshenv` is the bootstrap that sets `XDG_CONFIG_HOME`; without it the shell can't
       find any config.)

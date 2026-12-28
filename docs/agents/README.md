@@ -110,7 +110,7 @@ a publishing token". If one appears when you haven't just asked an agent to publ
 ## Setting up a new machine
 
 After [MIGRATION.md](../../MIGRATION.md) §B has the repo cloned, `~/.config` added as a
-worktree, `symlink.sh` run from `~/.config`, and the Brewfile installed (it brings `mise`,
+worktree, `symlink.sh` run, and the Brewfile installed (it brings `mise`,
 `1password-cli`, `codex`, `jq`, `gh` and Docker Desktop):
 
 1. **1Password app** (Settings → Developer): turn on *Use the SSH agent* and *Integrate with
@@ -121,7 +121,7 @@ worktree, `symlink.sh` run from `~/.config`, and the Brewfile installed (it brin
 2. **Workbench:** install it, give it **Full Disk Access** (agent tabs need it for `op`), and
    add the projects, including `~/Documents/AlexAxthelm/config` (not `~/.config`). If you set
    up a second Claude account in Workbench (`~/.claude-personal-2`), rerun
-   `cd ~/.config && ./symlink.sh` so it shares the settings.
+   `~/.config/symlink.sh` so it shares the settings.
 3. **Claude Code:** install it (native installer, `~/.local/bin/claude`). `shell/exports.sh`
    sets `CLAUDE_CONFIG_DIR=~/.config/claude`, so start it from a new shell or Workbench.
    Nothing else: settings, hooks and instructions come from the repo.
