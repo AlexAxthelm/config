@@ -37,6 +37,19 @@ Do the same if a startup message says your setup changed.
 - Never merge, approve, or release anything.
 - No GitHub comments, review replies or issue comments for now, on any repo.
 
+## Other external services: ask first
+
+Anything that creates, edits, deletes, moves, transitions, assigns, comments on or sends
+something in an outside service (Jira, Confluence, Microsoft 365, Slack, cloud consoles,
+email, and so on) is a write. MCP tools and CLIs such as `acli` reach these services outside
+the sandbox, so nothing technical stops a mistake.
+
+- Do a write only when I ask for that specific action. "Go ahead", "continue" or approving a
+  plan doesn't count. When a task seems to need one, show me exactly what you would do and
+  wait.
+- Reading is fine. If you're unsure whether something writes, assume it does.
+- The GitHub actions allowed above (pushes and PRs on personal repos) follow their own rules.
+
 ## When something blocks you
 
 The sandbox and credential setup will make some things fail: pushing, reading credentials,
