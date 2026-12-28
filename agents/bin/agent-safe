@@ -24,8 +24,10 @@ check_url() {
     *[@\\]*) die "no @ or backslash in a URL: $1" ;;
   esac
   # Only characters a URL may hold unencoded, so no parser has a reason to give up on it.
-  local re='^http://(localhost|127\.0\.0\.1|\[::1\])(:([0-9]{1,5}))?([/?#][A-Za-z0-9._~!$&()*+,;=:/?#%-]*)?$'
+  # A % must start an escape (%XX): older URL parsers give up on a stray one.
+  local re='^http://(localhost|127\.0\.0\.1|\[::1\])(:([0-9]{1,5}))?([/?#]([A-Za-z0-9._~!$&()*+,;=:/?#-]|%[0-9A-Fa-f]{2})*)?$'
   [[ "$1" =~ $re ]] || die "only http://localhost pages: $1"
+  case "$1" in */../* | */..) die "no .. in a URL: $1" ;; esac
   if [ -n "${BASH_REMATCH[3]}" ] && [ $((10#${BASH_REMATCH[3]})) -gt 65535 ]; then
     die "port out of range: $1"
   fi
@@ -74,11 +76,13 @@ bench_policy() {
       ;;
     agent)
       # Each picks the code the new agent starts on: --base/--from (aliases) and --pr pick
-      # a start point, and --branch checks out a branch if it already exists. A branch an
+      # a start point, and --branch (or --linear, which takes Linear's branch name as given)
+      # checks out a branch if it already exists. A branch an
       # agent wrote could carry .claude/settings.json hooks that run outside the sandbox.
       for a in "$@"; do
         case "$a" in
-          --base | --base=* | --from | --from=* | --pr | --pr=* | --branch | --branch=*)
+          --base | --base=* | --from | --from=* | --pr | --pr=* | --branch | --branch=* \
+            | --linear | --linear=*)
             die "bench agent ${a%%=*} is Alex's to choose" ;;
         esac
       done
