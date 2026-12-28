@@ -30,6 +30,8 @@ brew "git-filter-repo"
 brew "hadolint"
 # Lightweight and flexible command-line JSON processor
 brew "jq"
+# Tool version manager; also runs the Codex agent hook (docs/agents)
+brew "mise"
 # Handy way to save and run project-specific commands
 brew "just"
 # Clone of ls with colorful output, file type icons, and more
@@ -80,6 +82,10 @@ brew "xcodegen"
 brew "yamllint"
 
 # Family of tools to build, test and package software
+# 1Password CLI: agent-token reads the bot's App key through it (docs/agents)
+cask "1password-cli"
+# OpenAI's coding agent CLI (docs/agents)
+cask "codex"
 cask "docker-desktop"
 # Cross-platform Text Expander written in Rust
 cask "espanso"

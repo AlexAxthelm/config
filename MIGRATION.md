@@ -6,8 +6,10 @@ macOS settings, Setapp, etc.) see [`docs/machine-migration.md`](docs/machine-mig
 
 ## How this setup travels
 
-`~/.config` is this git repo (`github.com:AlexAxthelm/config.git`). Cloning it +
-running `symlink.sh` restores almost everything, because:
+`~/.config` is a worktree of this git repo (`github.com:AlexAxthelm/config.git`), which
+lives at `~/Documents/AlexAxthelm/config` (see [README.md](README.md#layout) for why).
+Cloning it, adding the worktree and running `symlink.sh` restores almost everything,
+because:
 
 - Configs live under XDG (`$XDG_CONFIG_HOME` = `~/.config`).
 - Plugin managers auto-install on first run: **antidote** (zsh), **lazy** (nvim),
@@ -29,8 +31,8 @@ own versions on demand — do **not** copy version lists from the old Mac.
 
 ## A. On the OLD Mac — capture what git won't carry
 
-- [ ] Commit & push any local `~/.config` changes. `vgm` opens all modified/untracked
-      files for review, then `git commit` && `git push`.
+- [ ] Commit any local `~/.config` changes and get them onto GitHub's `main` (through a PR;
+      `main` isn't pushed directly). `vgm` opens all modified/untracked files for review.
 - [ ] Generate the Brewfile (source of truth is this machine):
       `brew bundle dump --file ~/.config/Brewfile --describe --force`
       then curate it (drop stale/one-off tools) and commit.
@@ -51,10 +53,20 @@ own versions on demand — do **not** copy version lists from the old Mac.
 - [ ] Xcode Command Line Tools: `xcode-select --install`, then install Homebrew.
 - [ ] SSH: restore or generate keys, `ssh-add`, add the public key to GitHub.
       *(Needed before cloning the SSH remote.)*
-- [ ] Clone config: `git clone git@github.com:AlexAxthelm/config.git ~/.config`
-- [ ] Run `~/.config/symlink.sh` → creates `~/.zshenv`, `~/.zshrc`, `~/.cspell.json`,
-      `~/.finicky.js`. (`~/.zshenv` is the bootstrap that sets `XDG_CONFIG_HOME`; without
-      it the shell can't find any config.)
+- [ ] Clone config and make `~/.config` a worktree of it (`main` can only be checked out
+      once, so the clone sits detached):
+      ```sh
+      git clone git@github.com:AlexAxthelm/config.git ~/Documents/AlexAxthelm/config
+      git -C ~/Documents/AlexAxthelm/config checkout --detach
+      [ -e ~/.config ] && mv ~/.config ~/.config.pre-setup   # macOS or apps may have made one
+      git -C ~/Documents/AlexAxthelm/config worktree add ~/.config main
+      ```
+      Move anything you still need from `~/.config.pre-setup` back in, then delete it.
+- [ ] Run `~/.config/symlink.sh` (it always links from `~/.config`, and refuses to run until
+      that's the live worktree) → creates `~/.zshenv`, `~/.zshrc`, `~/.cspell.json`,
+      `~/.finicky.js`, the Codex links and the agent helpers in `~/.local/bin`.
+      (`~/.zshenv` is the bootstrap that sets `XDG_CONFIG_HOME`; without it the shell can't
+      find any config.)
 - [ ] Install everything from the curated Brewfile:
       `brew bundle install --file ~/.config/Brewfile`
 - [ ] Recreate `~/.config/shell/exports_private.sh` with a **new** `GITHUB_TOKEN`
@@ -74,6 +86,8 @@ own versions on demand — do **not** copy version lists from the old Mac.
 - [ ] Reinstall only the standalone `uv tool` (or `pipx`) apps you actually use.
 - [ ] Re-authenticate: `gh auth login`, GitHub Copilot, `az login` (azure-cli),
       any other cloud CLIs.
+- [ ] Coding agents (Claude Code, Codex, Workbench, 1Password, Docker sharing): follow
+      [docs/agents/README.md](docs/agents/README.md#setting-up-a-new-machine).
 - [ ] Reconcile remaining machine-specific paths in `shell/exports.sh`: verify
       `openjdk@17`, the ruby gem path, and the powerline `python3.11` site-packages
       path all resolve on the M5.

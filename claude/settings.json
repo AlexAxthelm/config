@@ -1,59 +1,143 @@
 {
-  "permissions": {
-    "deny": [
-      "Bash(acli admin:*)",
-      "Bash(acli auth logout:*)",
-      "Bash(acli confluence auth logout:*)",
-      "Bash(acli confluence blog create:*)",
-      "Bash(acli confluence space archive:*)",
-      "Bash(acli confluence space create:*)",
-      "Bash(acli confluence space restore:*)",
-      "Bash(acli confluence space update:*)",
-      "Bash(acli guard:*)",
-      "Bash(acli jira auth logout:*)",
-      "Bash(acli jira board create:*)",
-      "Bash(acli jira board delete:*)",
-      "Bash(acli jira filter add-favourite:*)",
-      "Bash(acli jira filter change-owner:*)",
-      "Bash(acli jira filter reset-columns:*)",
-      "Bash(acli jira filter update:*)",
-      "Bash(acli jira project archive:*)",
-      "Bash(acli jira project create:*)",
-      "Bash(acli jira project delete:*)",
-      "Bash(acli jira project restore:*)",
-      "Bash(acli jira project update:*)",
-      "Bash(acli jira sprint create:*)",
-      "Bash(acli jira sprint delete:*)",
-      "Bash(acli jira sprint update:*)",
-      "Bash(acli jira workitem archive:*)",
-      "Bash(acli jira workitem assign:*)",
-      "Bash(acli jira workitem attachment delete:*)",
-      "Bash(acli jira workitem clone:*)",
-      "Bash(acli jira workitem comment create:*)",
-      "Bash(acli jira workitem comment delete:*)",
-      "Bash(acli jira workitem comment update:*)",
-      "Bash(acli jira workitem create-bulk:*)",
-      "Bash(acli jira workitem create:*)",
-      "Bash(acli jira workitem delete:*)",
-      "Bash(acli jira workitem edit:*)",
-      "Bash(acli jira workitem link:*)",
-      "Bash(acli jira workitem transition:*)",
-      "Bash(acli jira workitem unarchive:*)",
-      "Bash(acli jira workitem watcher remove:*)",
-      "Bash(acli rovodev:*)",
-      "Bash(git commit:*)",
-      "Bash(git push:*)"
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "failIfUnavailable": true,
+    "excludedCommands": [
+      "agent-safe *",
+      "agent-token",
+      "agent-token *",
+      "docker ps",
+      "docker images",
+      "docker info",
+      "docker version",
+      "docker ps *",
+      "docker images *",
+      "docker compose *",
+      "docker logs *",
+      "docker build *",
+      "docker run *",
+      "docker exec *",
+      "docker stop *",
+      "docker start *",
+      "docker restart *",
+      "docker kill *",
+      "docker rm *",
+      "docker rmi *",
+      "docker inspect *",
+      "docker pull *",
+      "docker cp *",
+      "docker port *",
+      "docker top *",
+      "docker stats *",
+      "docker container *",
+      "docker volume *",
+      "docker network *",
+      "docker system *"
     ],
-    "defaultMode": "plan"
+    "network": {
+      "allowLocalBinding": true,
+      "allowedDomains": [
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "*.githubusercontent.com",
+        "registry.npmjs.org",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "cran.r-project.org",
+        "cloud.r-project.org",
+        "packagemanager.posit.co",
+        "*.r-universe.dev",
+        "mise.jdx.dev"
+      ]
+    },
+    "filesystem": {
+      "allowWrite": [
+        "~/.cache/agent-npm"
+      ],
+      "denyWrite": [
+        "~/.config"
+      ],
+      "denyRead": [
+        "~/.ssh",
+        "~/.config/gh",
+        "~/.config/shell/exports_private.sh",
+        "~/.docker/config.json",
+        "~/.codex/auth.json",
+        "~/Documents/AlexAxthelm/codex-personal/codex-home/auth.json",
+        "~/.netrc",
+        "~/.Renviron",
+        "~/.config/R/Renviron",
+        "~/Library",
+        "~/Pictures/Photos Library.photoslibrary",
+        "~/.zsh_history",
+        "~/.claude.json",
+        "~/.config/claude/.claude.json",
+        "~/.config/claude/backups",
+        "~/.claude-personal-2/.claude.json",
+        "~/.claude-personal-2/backups",
+        "~/.aws",
+        "~/.config/gcloud",
+        "~/.azure",
+        "~/.okta",
+        "~/.vault-token",
+        "~/.terraform.d/credentials.tfrc.json",
+        "~/.terraformrc",
+        "~/.gnupg",
+        "~/.config/op"
+      ],
+      "allowRead": [
+        "~/Library/Caches",
+        "~/Library/Developer",
+        "~/Library/Fonts",
+        "~/Library/Python",
+        "~/Library/R"
+      ]
+    }
+  },
+  "env": {
+    "GIT_AUTHOR_NAME": "alexaxthelm-agent[bot]",
+    "GIT_AUTHOR_EMAIL": "372261628+alexaxthelm-agent[bot]@users.noreply.github.com",
+    "GIT_COMMITTER_NAME": "alexaxthelm-agent[bot]",
+    "GIT_COMMITTER_EMAIL": "372261628+alexaxthelm-agent[bot]@users.noreply.github.com",
+    "GIT_CONFIG_COUNT": "9",
+    "GIT_CONFIG_KEY_0": "commit.gpgsign",
+    "GIT_CONFIG_VALUE_0": "false",
+    "GIT_CONFIG_KEY_1": "gc.auto",
+    "GIT_CONFIG_VALUE_1": "0",
+    "GIT_CONFIG_KEY_2": "maintenance.auto",
+    "GIT_CONFIG_VALUE_2": "false",
+    "GIT_CONFIG_KEY_3": "credential.https://github.com.helper",
+    "GIT_CONFIG_VALUE_3": "",
+    "GIT_CONFIG_KEY_4": "credential.https://github.com.helper",
+    "GIT_CONFIG_VALUE_4": "agent",
+    "GIT_CONFIG_KEY_5": "credential.https://github.com.useHttpPath",
+    "GIT_CONFIG_VALUE_5": "true",
+    "GIT_CONFIG_KEY_6": "url.https://github.com/AlexAxthelm/.insteadOf",
+    "GIT_CONFIG_VALUE_6": "git@github.com:AlexAxthelm/",
+    "GIT_CONFIG_KEY_7": "url.https://github.com/AlexAxthelm/.insteadOf",
+    "GIT_CONFIG_VALUE_7": "ssh://git@github.com/AlexAxthelm/",
+    "GIT_CONFIG_KEY_8": "push.autoSetupRemote",
+    "GIT_CONFIG_VALUE_8": "false",
+    "GIT_TERMINAL_PROMPT": "0"
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
   },
   "hooks": {
-    "PreToolUse": [
+    "SessionStart": [
       {
-        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.config/claude/hooks/block-git-write.sh"
+            "command": "$HOME/.config/claude/hooks/sandbox-git-grants.sh"
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.config/claude/hooks/agent-shell-env.sh"
           }
         ]
       }

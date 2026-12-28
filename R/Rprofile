@@ -1,7 +1,7 @@
 # Set CRAN Repo
 local({
   r <- getOption("repos")
-  r[["CRAN"]] <- "https://cran.rstudio.org"
+  r[["CRAN"]] <- "https://cloud.r-project.org"
   options(repos = r) # nolint: undesirable_function_linter asdfasdfasdfasdfasdfasdfasdfasdf
 })
 

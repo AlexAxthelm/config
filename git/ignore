@@ -52,3 +52,5 @@ dropbox.attr
 foo
 
 **/.claude/settings.local.json
+
+**/.claude/.cc-writes/

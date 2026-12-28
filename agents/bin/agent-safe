@@ -1,0 +1,154 @@
+#!/bin/bash
+# agent-safe: run a vetted subset of a tool for coding agents, outside their sandbox.
+#
+#   agent-safe bench <subcommand> [args...]
+#
+# Claude runs this outside its sandbox (excludedCommands: "agent-safe *"), so this script
+# is the policy: it checks the arguments, then runs the real tool with them as a list,
+# never through a shell. Agents must not be able to edit this file (Claude's denyWrite,
+# Codex "read"). Codex can't use it: it can't run anything outside its sandbox.
+# Pages Workbench shows (localhost, artifacts) run their JavaScript outside the network
+# filter; that's a known gap, documented in internals.md.
+# See docs/agents/internals.md.
+set -euo pipefail
+
+BENCH=/Applications/Workbench.app/Contents/Resources/bench-cli/bench
+
+die() { printf 'agent-safe: %s\n' "$*" >&2; exit 2; }
+
+# Workbench loads URLs outside the sandbox's network filter, so only local pages. The
+# whole URL must parse: Workbench treats one it can't parse (a port that isn't a number,
+# say) as a file path, and would show that file.
+check_url() {
+  case "$1" in
+    *[@\\]*) die "no @ or backslash in a URL: $1" ;;
+  esac
+  # Only characters a URL may hold unencoded, so no parser has a reason to give up on it.
+  # A % must start an escape (%XX): older URL parsers give up on a stray one.
+  local re='^http://(localhost|127\.0\.0\.1|\[::1\])(:([0-9]{1,5}))?([/?#]([A-Za-z0-9._~!$&()*+,;=:/?#-]|%[0-9A-Fa-f]{2})*)?$'
+  [[ "$1" =~ $re ]] || die "only http://localhost pages: $1"
+  case "$1" in */../* | */..) die "no .. in a URL: $1" ;; esac
+  if [ -n "${BASH_REMATCH[3]}" ] && [ $((10#${BASH_REMATCH[3]})) -gt 65535 ]; then
+    die "port out of range: $1"
+  fi
+}
+
+# --project names a Workbench project; a folder path could start agents anywhere.
+check_project_args() {
+  local prev="" a
+  for a in "$@"; do
+    if [ "$prev" = --project ]; then check_project_name "$a"; fi
+    case "$a" in --project=*) check_project_name "${a#--project=}" ;; esac
+    prev=$a
+  done
+  if [ "$prev" = --project ]; then die "--project needs a name"; fi
+}
+check_project_name() {
+  case "$1" in
+    "" | .* | '~'* | */*) die "--project takes a project name, not a folder: $1" ;;
+  esac
+}
+
+bench_policy() {
+  [ $# -ge 1 ] || die "usage: agent-safe bench <subcommand> [args...]"
+  local sub=$1
+  shift
+  check_project_args "$@"
+  local a prev
+  case "$sub" in
+    status | send | read | wait | stop | help | sessions | resume | shortcuts | ports \
+      | show | notify | usage | pr | projects | remove) ;;
+    page)
+      # Not go: it can send an artifact's file:// tab to any file on disk, which Workbench
+      # (Full Disk Access) would load and page read would return.
+      prev=""
+      for a in "$@"; do
+        case "$prev" in --project | --tab | --timeout) prev=""; continue ;; esac
+        case "$a" in
+          --project | --tab | --timeout) prev=$a; continue ;;
+          --*) continue ;;
+        esac
+        case "$a" in
+          shot | read | console | click | type | wait) break ;;
+          *) die "bench page: only shot, read, console, click, type and wait for agents" ;;
+        esac
+      done
+      ;;
+    agent)
+      # Each picks the code the new agent starts on: --base/--from (aliases) and --pr pick
+      # a start point, and --branch (or --linear, which takes Linear's branch name as given)
+      # checks out a branch if it already exists. A branch an
+      # agent wrote could carry .claude/settings.json hooks that run outside the sandbox.
+      for a in "$@"; do
+        case "$a" in
+          --base | --base=* | --from | --from=* | --pr | --pr=* | --branch | --branch=* \
+            | --linear | --linear=*)
+            die "bench agent ${a%%=*} is Alex's to choose" ;;
+        esac
+      done
+      ;;
+    artifact)
+      # new/list/guide only: open <name|path> could show a file (or a symlink to one) with
+      # Workbench's Full Disk Access.
+      prev=""
+      for a in "$@"; do
+        if [ "$prev" = --project ]; then prev=""; continue; fi
+        case "$a" in
+          --project) prev=$a; continue ;;
+          --project=*) continue ;;
+        esac
+        case "$a" in
+          new | list | guide) break ;;
+          *) die "bench artifact: only new, list and guide for agents" ;;
+        esac
+      done
+      ;;
+    open)
+      # Local pages, the branch review and per-file diffs only. Showing a file is refused:
+      # Workbench (Full Disk Access) would read it, and a checked file could be swapped for
+      # a symlink afterwards.
+      prev=""
+      for a in "$@"; do
+        case "$prev" in
+          --project) prev=""; continue ;;
+          --review)
+            prev=""
+            case "$a" in
+              -*) ;;
+              *[!A-Za-z0-9._~^-]*) die "bench open --review takes a commit: $a" ;;
+              *) continue ;;
+            esac
+            ;;
+          --diff)
+            prev=""
+            case "$a" in
+              -*) ;;
+              /* | '~'* | ../* | */../* | .. | */.. | *://*) die "bench open --diff takes a path inside the repo: $a" ;;
+              *) continue ;;
+            esac
+            ;;
+        esac
+        case "$a" in
+          --project | --review | --diff) prev=$a ;;
+          --project=*) ;;
+          --*) die "bench open: unknown option $a" ;;
+          *://*) check_url "$a" ;;
+          *) die "bench open: agents may open http://localhost pages, --diff and --review, not files: $a" ;;
+        esac
+      done
+      ;;
+    schedule)
+      [ "$*" = list ] || die "bench schedule: only 'list'; Alex creates and runs automations"
+      ;;
+    *) die "bench $sub is not allowed for agents (run, schedule, add, base, icon, rename, pin, unpin and tailscale-port are Alex's)" ;;
+  esac
+  exec "$BENCH" "$sub" "$@"
+}
+
+[ $# -ge 1 ] || die "usage: agent-safe bench <subcommand> [args...]"
+tool=$1
+shift
+case "$tool" in
+  bench) bench_policy "$@" ;;
+  *) die "unknown tool: $tool (only bench)" ;;
+esac

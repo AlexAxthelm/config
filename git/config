@@ -1,6 +1,17 @@
 [user]
 	email = aaxthelm@RMI.org
 	name = Alex Axthelm
+	signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFKgQEHBI1nq7ByS5/B/PKh2Suc1Uvnuk9WoNOqDUsUK
+[commit]
+	# Sign Alex's commits with the 1Password SSH key (Touch ID per signature).
+	# Agent sessions turn this off through GIT_CONFIG_* in their own env.
+	gpgsign = true
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	program = /Applications/1Password.app/Contents/MacOS/op-ssh-sign
+	# Keys trusted for `git log --show-signature` and `git verify-commit`.
+	allowedSignersFile = ~/.config/git/allowed_signers
 [alias]
   # List available aliases
   aliases = !git config --get-regexp alias | sed -re 's/alias\\.(\\S*)\\s(.*)$/\\1 = \\2/g'
