@@ -31,7 +31,7 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Docker** (compose, run, build, exec, logs...) | yes, outside the sandbox (accepted risk, see Limits) | no |
 | Docker **push / login** | no | no |
 | Docker **mounts** | only `~/Documents/AlexAxthelm`, `~/Documents/SPD` and system temp folders | n/a |
-| **Workbench** (`bench`): status, messages, new agents, pages, artifacts | yes, through `agent-safe bench ...` (not `run`, `schedule`, `add`, `base`, `icon`, `page go`, or `agent` with `--base`, `--from`, `--pr` or `--branch`; `open` only for local pages, diffs and reviews, never files) | no |
+| **Workbench** (`bench`): status, messages, new agents, pages, artifacts | yes, through `agent-safe bench ...` (not `run`, `schedule`, `add`, `base`, `icon`, `page go`, or `agent` with `--base`, `--from`, `--pr`, `--branch` or `--linear`; `open` only for local pages, diffs and reviews, never files) | no |
 | **`gh` CLI** | broken in the sandbox (certificate error); uses `curl` | works |
 | **Read GitHub**: public repos, and RMI repos (read-only token) | yes | yes |
 | **Push and open PRs on your personal repos** | runs `agent-token` itself, after your Touch ID | asks you to run `agent-token`, then pushes |

@@ -21,8 +21,11 @@ Keep these true when changing anything here.
    `modules/`), the live config that runs as Alex (`agents/`, `codex/`, `claude/settings.json`
    and `hooks/`, `shell/`, `git/`, `mise/`, `nvim/` and the rest of `denyWrite`), the token
    state and the checkout's agent config (`.claude/`, `.codex/` and `.mcp.json`, for both
-   tools) are read-only to them; they stay readable. Exceptions: Docker (see "Outside the
-   sandbox"), and branches an agent wrote (see "How much of `.git` agents can write").
+   tools) are read-only to them; they stay readable. For Codex all of `~/.config` is
+   read-only (apart from its git grants). Exceptions: Docker (see "Outside the sandbox"),
+   branches an agent wrote (see "How much of `.git` agents can write"), and a Claude session
+   on the main `~/.config` checkout, whose protection is a list of names and so misses new
+   folders such as `gh/` or `mise.toml`: don't do edits there, use a worktree.
 5. **One source of truth.** Network domains and filesystem rules live in
    `claude/settings.json`; the Codex generator copies them.
 
@@ -32,9 +35,10 @@ Keep these true when changing anything here.
 |---|---|---|
 | Shared policy | `agents/AGENTS.md` | Rules for every agent. Claude reads it via `claude/CLAUDE.md`; `~/.codex/AGENTS.md` is a symlink. |
 | Claude settings | `claude/settings.json` | Sandbox (network allowlist, local ports, deny-read list, write grants), `excludedCommands` (`agent-safe`, `agent-token`, docker subset), `denyWrite` (the live `~/.config` folders that run as Alex), bot identity env, `attribution` off. Hot-reloads. |
+| Claude shell env | `claude/hooks/agent-shell-env.sh` | SessionStart hook. Writes `npm_config_cache` to `$CLAUDE_ENV_FILE`, which only the Bash tool loads. Settings `env` also reaches hooks and MCP servers, which run as Alex outside the sandbox, so shell-only variables go here. |
 | Claude git grants | `claude/hooks/sandbox-git-grants.sh` | SessionStart hook. Writes git paths into `.claude/settings.local.json`: this worktree's metadata, shared objects, its branch ref and reflog, locks; denies config, config.worktree, commondir, gitdir, hooks, info and modules, and the checkout's `.codex/` and `.mcp.json`. The denies are what matter (see below). |
-| Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: one permission profile that, for every Workbench project, can write only what commits write (objects, refs, logs, packed-refs, index, HEAD, merge/rebase state, each worktree's metadata dir) and keeps the rest of `.git` and each checkout's `.claude/`, `.codex/` and `.mcp.json` read-only; the `network_proxy` feature; domains and filesystem rules copied from Claude; the same env. Refuses to rewrite the profile if Claude's settings are missing or lack the credential denies; concurrent runs are serialized with a lock. Keeps each version it writes in `~/.codex/config.toml.agent-history/` (last 50) for the restart notice. |
-| Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. It compares the new config with the versions this session may have loaded, not with the file as it is now, since another session's hook may have rewritten it meanwhile: the newest history entry from before the last 15 seconds, and any written since (Codex loads config just before the hook runs). Process start times don't work: Codex can host sessions in a long-running app-server daemon. A Codex tab restarted within 15 seconds of a generator run gets one needless notice. When anything this session depends on differs (everything except other repos' and other worktrees' grants), it prints a notice that reaches the agent, which then tells Alex to restart. A config edited by hand within those 15 seconds also gets the notice. The notice stays in the session's conversation, so a resumed session (a Workbench restart can resume) may keep repeating an old one; start it fresh instead. |
+| Codex generator | `codex/agent-permissions.py` | Writes managed blocks in `~/.codex/config.toml`: one permission profile that, for every Workbench project, can write only what commits write (objects, refs, logs, packed-refs, index, HEAD, merge/rebase state, each worktree's metadata dir) and keeps the rest of `.git` and each checkout's `.claude/`, `.codex/` and `.mcp.json` read-only; the `network_proxy` feature; domains and filesystem rules copied from Claude; the same env. Refuses to rewrite the profile if Claude's settings are missing or lack the credential denies; concurrent runs are serialized with a lock. Keeps each version it writes, and the one it replaces, in `~/.codex/config.toml.agent-history/` (last 50) for the restart notice. Makes all of `~/.config` read-only (`CODEX_READ_ONLY`); its git grants there are more specific, so they still apply. |
+| Codex hook | `codex/hooks.json` | SessionStart hook that runs the generator. Codex loads config *before* the hook, so changes apply from the next session. It compares the new config with the versions this session may have loaded, not with the file as it is now, since another session's hook may have rewritten it meanwhile: the newest history entry from more than 15 seconds before the hook started (measured before it waits for the lock or asks Workbench), and any written since (Codex loads config just before the hook runs). If no saved version is that old, it can't tell, and gives the notice. Not verified: that Codex runs the hook when the session starts rather than at its first prompt; if it waits for the prompt, a session left idle could miss a notice. Process start times don't work: Codex can host sessions in a long-running app-server daemon. A Codex tab restarted within 15 seconds of a generator run gets one needless notice. When anything this session depends on differs (everything except other repos' and other worktrees' grants), it prints a notice that reaches the agent, which then tells Alex to restart. A config edited by hand within those 15 seconds also gets the notice. The notice stays in the session's conversation, so a resumed session (a Workbench restart can resume) may keep repeating an old one; start it fresh instead. |
 | Token minter | `agents/bin/agent-token` | Reads the App key from 1Password (`op read`, Touch ID), signs a JWT with openssl, asks GitHub for an installation token limited to the named AlexAxthelm repos (contents + pull requests write, no workflows), writes it to `~/.local/state/agent-tokens/AlexAxthelm/<repo>` (line 1 token, line 2 expiry). |
 | Credential helper | `agents/bin/git-credential-agent` | git credential helper for `github.com/AlexAxthelm/<repo>`. Hands over the token file's token; refuses if it expires within a minute. |
 | Links | `symlink.sh` | Links the Codex files, Claude files for the second account, and the three `agents/bin` scripts into `~/.local/bin`. |
@@ -79,7 +83,7 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
   `commit-tree` plus `update-ref` (shown in a scratch repo, 2026-12-26). A branch can carry
   `.claude/settings.json` hooks, `.codex/` config or `.mcp.json` servers, which run outside
   the sandbox when an agent session starts on it. `agent-safe` refuses `agent --base`,
-  `--from`, `--pr` and `--branch`, but Workbench starts a plain `bench agent` (and Alex's
+  `--from`, `--pr`, `--branch` and `--linear`, but Workbench starts a plain `bench agent` (and Alex's
   own new agents) from the local default branch, so a moved `main` still works. Nothing
   local stops this: the startup hooks run alongside a planted hook, not before it. Accepted
   for now (2026-12-28); the fix would be in Workbench (start from a commit Alex vetted, or
@@ -89,6 +93,9 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
   `rebase-merge/git-rebase-todo`; an `exec <cmd>` line in it runs as Alex when he runs
   `git rebase --continue` there. Codex can do this in any checkout of any project; Claude in
   its own repo. If you find a rebase in progress you didn't start, `git rebase --abort`.
+- **Recorded merge resolutions (rerere) too, for Claude in its own repo.** With
+  `rerere.enabled` unset, git turns rerere on once `rr-cache/` exists, and reuses the
+  resolutions in it for Alex's next conflict. Codex isn't granted `rr-cache`.
 - **Codex:** only what commits write, in every Workbench project: `objects`, `refs`,
   `logs/refs`, `packed-refs`, the checkout state files and each known worktree's metadata
   dir. Everything else in `.git`, including a worktree created after the profile was
@@ -112,16 +119,17 @@ run sandboxed.
   arguments. The script checks them, then runs the real `bench` by absolute path with the
   arguments as a list (no shell). Allowed: status, read, send, wait, stop, help, sessions,
   resume, shortcuts, ports, show, notify, usage, pr, projects, page, remove, artifact
-  (`new`, `list`, `guide`), agent (not `--base`, `--from`, `--pr` or `--branch`), page (not
+  (`new`, `list`, `guide`), agent (not `--base`, `--from`, `--pr`, `--branch` or `--linear`), page (not
   `go`), open (`http://localhost`, `127.0.0.1`, `[::1]` URLs that parse in full: numeric
-  port, only URL characters, no `@` or `\`; `--diff` with a path inside the repo; `--review`
+  port, only URL characters with `%` only as `%XX`, no `..` segment, `@` or `\`; `--diff` with a path inside the repo; `--review`
   with a commit), `schedule list`. `--project` must be a project name, never a
   folder, on every subcommand.
   Refused: `run` (arbitrary commands), `schedule` (unattended agents), `add` (the Codex
   generator grants `.git` writes to every project), `base` (could hide changes from the
-  review diff), `agent --base`/`--from` (aliases), `--pr` and `--branch` (start an agent on
+  review diff), `agent --base`/`--from` (aliases), `--pr`, `--branch` and `--linear` (start an agent on
   code Alex hasn't vetted, a stranger's fork included, whose `.claude/settings.json` hooks
-  would run outside the sandbox; `--branch` checks out a branch if it already exists),
+  would run outside the sandbox; `--branch` checks out a branch if it already exists, and so does `--linear` with Linear's
+  suggested name),
   `icon` (copies any file into a project), `open <file>`, `artifact open` and `page go`
   (Workbench has Full Disk Access; an earlier "inside the worktree" check could be fooled,
   since git decides the worktree; `page go` could send an artifact's `file://` tab to any
@@ -163,7 +171,8 @@ Photos, Keychains...).
 - **The bot email uses the bot *user* id** (`372261628+alexaxthelm-agent[bot]@users.noreply.github.com`),
   not the App id (6342693); that's what GitHub links to the bot account.
 - **Agents have their own npm cache** (`npm_config_cache=~/.cache/agent-npm`, the only
-  extra write grant). `~/.npm` stays read-only to them: npx reuses packages in
+  extra write grant; for Claude set by `agent-shell-env.sh`, not settings `env`, so Alex's
+  MCP servers and hooks keep using `~/.npm`). `~/.npm` stays read-only to them: npx reuses packages in
   `~/.npm/_npx` without checking them again, so a writable `~/.npm` would let an agent plant
   code that runs the next time Alex uses `npx`. Cost: agents start with a cold cache.
 - **Agents read GitHub with the RMI read token** (`GITHUB_TOKEN`, from
