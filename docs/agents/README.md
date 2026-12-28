@@ -45,7 +45,8 @@ plainly: with a pipe, redirect, `$(...)` or `VAR=value` in front they run sandbo
 What agents' shell commands **can't read**: `~/.ssh`, 1Password, your Keychain, `~/Library`
 (apart from Caches, Developer, Fonts, Python, R), the Photos library, shell history,
 `~/.claude.json`, `~/.config/gh`, `exports_private.sh`, `~/.docker/config.json`,
-`~/.codex/auth.json`, `~/.netrc`, `~/.Renviron`, and the AWS, Google Cloud, Azure, Okta,
+`~/.codex/auth.json` and the personal Codex profile's `auth.json`, `~/.netrc`, `~/.Renviron` and
+`~/.config/R/Renviron`, and the AWS, Google Cloud, Azure, Okta,
 Vault, Terraform and GnuPG credential folders, and the 1Password CLI's `~/.config/op`.
 
 **The sandbox covers shell commands only.** Web fetches and searches, MCP servers (Atlassian,
