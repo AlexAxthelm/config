@@ -73,6 +73,12 @@ Codex): bot author and committer, `GIT_TERMINAL_PROMPT=0`, and `GIT_CONFIG_COUNT
   `.git` is known to run code on its own (rebase state can, once Alex continues the rebase;
   see below); `hooks`, `config` and `modules` were checked live from a main
   checkout and a worktree, the newer entries only in generated settings.
+- **Other worktrees' metadata** (`.git/worktrees/<name>/`, the live `~/.config`'s included):
+  read-only. Claude Code makes `.git/worktrees/` read-only apart from the session's own
+  worktree (checked 2026-12-28: writing in `worktrees/live/` and in `worktrees/` itself is
+  refused). Codex grants each existing worktree by name with its sensitive files read-only,
+  and doesn't grant `worktrees/` itself, so one created later stays read-only until its own
+  session regenerates the profile.
 - **Everything else, in the agent's own repo:** other branch refs, `packed-refs`,
   `description` and so on. In a main checkout `.git` sits inside the writable project dir;
   in a linked worktree Claude Code grants the common `.git` itself. The hook's exact grants
