@@ -56,7 +56,9 @@ GIT_STATE = ["index", "index.lock", "HEAD", "HEAD.lock", "ORIG_HEAD", "ORIG_HEAD
              "FETCH_HEAD", "COMMIT_EDITMSG", "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE",
              "AUTO_MERGE", "AUTO_MERGE.lock", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
              "SQUASH_MSG", "MERGE_AUTOSTASH", "logs/HEAD", "logs/HEAD.lock", "rebase-merge",
-             "rebase-apply", "sequencer", "rr-cache", "shallow", "shallow.lock"]
+             "rebase-apply", "sequencer", "shallow", "shallow.lock"]
+# Not rr-cache: with rerere.enabled unset, git turns rerere on when rr-cache exists, so an
+# agent could plant resolutions git would reuse in Alex's next merge.
 # Not grantable by name, so they fail in a main checkout (linked worktrees are fine): the
 # per-process temp files of git stash (index.stash.<pid>) and git commit <paths>
 # (next-index-<pid>.lock). See internals.md.
@@ -199,6 +201,9 @@ def render_tables(repos, features=True):
 
 
 def main():
+    # Before the lock and any slow step: the load window is measured from here.
+    global HOOK_START
+    HOOK_START = time.time()
     hook = "--hook" in sys.argv
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     cfg = home / "config.toml"
@@ -254,6 +259,10 @@ def update(cfg, hook):
         fd, tmp = tempfile.mkstemp(dir=cfg.parent, prefix="config.toml.agent-")
         with os.fdopen(fd, "w") as f:
             f.write(new)
+        if text and not in_history(cfg, text):
+            # Keep the version being replaced (dated by its mtime): a session that loaded it
+            # may run its hook after this one.
+            save_snapshot(cfg, text, ts=cfg.stat().st_mtime)
         os.replace(tmp, cfg)
         save_snapshot(cfg, new)
     # Codex read config.toml before this hook ran, so a change that matters to this session
@@ -288,16 +297,37 @@ def history_dir(cfg):
     return cfg.parent / "config.toml.agent-history"
 
 
-def save_snapshot(cfg, text):
-    """Keep each version this script writes, named by time, so a later hook can tell which
-    version a session loaded."""
+def history(cfg):
+    """(time, path) of each saved version; files with other names are ignored."""
+    out = []
+    try:
+        for p in history_dir(cfg).glob("*.toml"):
+            if p.stem.isdigit():
+                out.append((int(p.stem) / 1e9, p))
+    except OSError:
+        pass
+    return sorted(out)
+
+
+def in_history(cfg, text):
+    h = history(cfg)
+    try:
+        return bool(h) and h[-1][1].read_text() == text
+    except OSError:
+        return False
+
+
+def save_snapshot(cfg, text, ts=None):
+    """Keep each version this script writes (and the one it replaces), named by time, so a
+    later hook can tell which version a session loaded."""
     d = history_dir(cfg)
     d.mkdir(mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")
     with os.fdopen(fd, "w") as f:
         f.write(text)
-    os.replace(tmp, d / f"{time.time_ns()}.toml")
-    for old in sorted(d.glob("*.toml"), key=lambda p: int(p.stem))[:-HISTORY_KEEP]:
+    ns = int(ts * 1e9) if ts is not None else time.time_ns()
+    os.replace(tmp, d / f"{ns}.toml")
+    for _, old in history(cfg)[:-HISTORY_KEEP]:
         old.unlink(missing_ok=True)
 
 
@@ -306,25 +336,21 @@ def save_snapshot(cfg, text):
 # them too. (Process start times don't work: Codex can host sessions in a long-running
 # app-server daemon.)
 LOAD_WINDOW = 15
+HOOK_START = time.time()  # reset at the top of main()
 
 
 def loaded_versions(cfg, current):
     """The config versions this Codex session may have loaded at startup: the newest one
     written before the load window, and any written during it. None stands for a version
-    that can't be known."""
-    start = time.time() - LOAD_WINDOW
-    versions = []
-    try:
-        for p in history_dir(cfg).glob("*.toml"):
-            versions.append((int(p.stem) / 1e9, p))
-    except OSError:
-        pass
+    that can't be known: then the session is told to restart."""
+    start = HOOK_START - LOAD_WINDOW
+    versions = history(cfg)
     if cfg.exists():
         versions.append((cfg.stat().st_mtime, cfg))
     before = [v for v in versions if v[0] < start]
     unsure = [v for v in versions if v[0] >= start]
     picks = ([max(before, key=lambda v: v[0])] if before else []) + unsure
-    out = []
+    out = [] if before else [None]
     for _, p in picks:
         try:
             out.append(p.read_text())
