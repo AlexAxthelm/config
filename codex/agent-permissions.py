@@ -39,8 +39,11 @@ import sys
 try:
     import tomllib  # Python 3.11+
 except ModuleNotFoundError:  # never write a config we can't check
-    print("agent-permissions: needs Python 3.11+ (tomllib); run it via "
-          "`mise x python@3.12 -- python3 -I ...`. Config left unchanged.", file=sys.stderr)
+    _msg = ("agent-permissions: needs Python 3.11+ (tomllib); run it via "
+            "`mise x python@3.12 -- python3 -I ...`. Codex's agent profile left unchanged.")
+    print(_msg, file=sys.stderr)
+    if "--hook" in sys.argv:
+        print(_msg + " Tell Alex before doing anything else.")
     sys.exit(0)
 from pathlib import Path
 
@@ -249,23 +252,28 @@ def update(cfg, hook):
     here = common_dir(cwd) if cwd else None
 
     body = strip_block(strip_block(text, TOP), TABLES).strip("\n") + "\n"
-    if re.search(r"^\s*(default_permissions\s*=|\[shell_environment_policy)", body, flags=re.M):
-        print(f"agent-permissions: {cfg} already sets default_permissions or "
-              "shell_environment_policy outside the managed section; not changing it.", file=sys.stderr)
-        return 0
+    # Each of these leaves the session on the old setup, so they're reported to the agent
+    # (SettingsError), not just printed.
+    try:
+        user = tomllib.loads(body)
+    except tomllib.TOMLDecodeError as e:
+        raise SettingsError(f"{cfg} does not parse outside the managed section ({e})")
+    if "default_permissions" in user or "shell_environment_policy" in user:
+        raise SettingsError(f"{cfg} already sets default_permissions or "
+                            "shell_environment_policy outside the managed section")
     top = f'{TOP[0]}\ndefault_permissions = {q(PROFILE)}\n{TOP[1]}\n'
     # A second [features] table would break the file, so leave the user's alone.
-    own_features = re.search(r"^\s*\[features\]", body, flags=re.M)
-    if own_features and not re.search(r"^\s*network_proxy\s*=\s*true", body, flags=re.M):
-        print(f"agent-permissions: {cfg} has its own [features] table; add network_proxy = true "
-              "to it, or Codex will not enforce the network allowlist.", file=sys.stderr)
+    own_features = "features" in user
+    if own_features and (not isinstance(user["features"], dict)
+                         or user["features"].get("network_proxy") is not True):
+        raise SettingsError(f"{cfg} has its own [features] table without network_proxy = true, "
+                            "so Codex wouldn't enforce the network allowlist")
     new = top + body + "\n" + render_tables(repos, features=not own_features)
 
     try:
         tomllib.loads(new)
     except tomllib.TOMLDecodeError as e:
-        print(f"agent-permissions: generated config does not parse ({e}); left unchanged.", file=sys.stderr)
-        return 0
+        raise SettingsError(f"the generated config does not parse ({e})")
     # Before writing: this run's own write must not count as a version Codex loaded.
     loaded = loaded_versions(cfg, text) if hook else []
     if new != text:
