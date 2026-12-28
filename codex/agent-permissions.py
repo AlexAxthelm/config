@@ -65,11 +65,6 @@ GIT_STATE = ["index", "index.lock", "HEAD", "HEAD.lock", "ORIG_HEAD", "ORIG_HEAD
 GIT_SHARED = ["objects", "refs", "logs/refs", "packed-refs", "packed-refs.lock"]
 GIT_READ_ONLY = ["config", "config.worktree", "commondir", "gitdir", "hooks", "info", "modules"]
 CHECKOUT_READ_ONLY = [".claude", ".codex", ".mcp.json"]
-# Read-only as a whole for Codex: the live dotfiles, where a list of names fails open (a new
-# folder, like gh/ or mise.toml, would be writable). The git grants under ~/.config/.git are
-# more specific, so worktree sessions still commit. Claude can't do the same: its denies beat
-# any grant inside them, so it uses claude/settings.json's denyWrite list.
-CODEX_READ_ONLY = ["~/.config"]
 
 
 class SettingsError(Exception):
@@ -178,11 +173,11 @@ def render_tables(repos, features=True):
             for sub in CHECKOUT_READ_ONLY:
                 fs[f"{co}/{sub}"] = "read"
     domains, allow_write, deny_write, deny_read, allow_read = claude_sandbox()
-    for p in CODEX_READ_ONLY:
-        fs[p] = "read"
     for p in allow_write:  # e.g. the agents' npm cache
         fs[p] = "write"
-    for p in deny_write:  # e.g. the agent helper scripts: readable, never writable
+    # e.g. all of ~/.config (the live dotfiles): readable, never writable. Git grants under
+    # it are more specific, so they still apply.
+    for p in deny_write:
         fs[p] = "read"
     for p in deny_read:
         fs[p] = "deny"

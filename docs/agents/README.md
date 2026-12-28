@@ -23,7 +23,7 @@ what you did: your signed commits, and your approval or merge of the bot's PRs.
 | **Read** your projects and most of your home folder | yes | yes |
 | **Write** their worktree and their repo's git data (never git hooks, config or `commondir`, nor the checkout's `.codex/` or `.mcp.json`) | yes, own repo (so they could also move other branches) | only what commits write, in every Workbench project; never `.claude/` either |
 | Change a repo's git **config or hooks** | no | no |
-| Edit your **live config** (`~/.config/shell`, `git`, `codex`, `agents`, `mise`, `nvim`...) | no, read only (they edit a worktree) | no, read only |
+| Edit your **live config** (anything in `~/.config`) | no, read only, even in a tab opened on `~/.config` (they edit a worktree) | no, read only |
 | **Network**: GitHub, npm, PyPI, CRAN, Posit, r-universe, mise | yes | yes |
 | **npm** installs and `npx` | yes, with their own cache (`~/.cache/agent-npm`); your `~/.npm` is read-only to them | same |
 | Network: **anywhere else**, from shell commands | blocked | blocked |
@@ -79,7 +79,9 @@ a publishing token". If one appears when you haven't just asked an agent to publ
 
 ## Everyday tasks
 
-- **Bring in changes to this setup:** `git -C ~/.config merge --ff-only <branch>`. Claude picks
+- **Bring in changes to this setup:** `git -C ~/.config merge --ff-only <branch>`.
+  (`~/.config` is a worktree of `~/Documents/AlexAxthelm/config`, the Workbench project;
+  that folder holds the git data and is otherwise unused.) Claude picks
   up `claude/settings.json` by itself. For anything Codex uses, also run
   `mise x python@3.12 -- python3 -I ~/.config/codex/agent-permissions.py` and restart Codex.
 - **Let an agent publish on a personal repo:** tell it to push or open a PR. A Claude agent

@@ -58,31 +58,7 @@
         "~/.cache/agent-npm"
       ],
       "denyWrite": [
-        "~/.config/agents",
-        "~/.config/claude/settings.json",
-        "~/.config/claude/hooks",
-        "~/.config/claude/skills",
-        "~/.config/claude/CLAUDE.md",
-        "~/.config/codex",
-        "~/.config/git",
-        "~/.config/shell",
-        "~/.config/symlink.sh",
-        "~/.config/Brewfile",
-        "~/.config/homebrew",
-        "~/.config/mise",
-        "~/.config/nvim",
-        "~/.config/tmux",
-        "~/.config/wezterm",
-        "~/.config/espanso",
-        "~/.config/finicky",
-        "~/.config/karabiner",
-        "~/.config/R",
-        "~/.config/radian",
-        "~/.config/powerline",
-        "~/.config/1Password",
-        "~/.config/op",
-        "~/.config/anthropic",
-        "~/.config/configstore"
+        "~/.config"
       ],
       "denyRead": [
         "~/.ssh",
