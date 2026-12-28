@@ -398,25 +398,40 @@ def session_profile(transcript):
     None for a new conversation or one that can't be read."""
     if not transcript:
         return None
+    # Read backwards in chunks until a turn_context turns up: it's usually near the end, but
+    # a fixed cutoff could miss it behind a large output and let an old profile through.
+    chunk = 4 << 20
     try:
         with open(transcript, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            size = f.tell()
-            f.seek(max(0, size - (4 << 20)))  # the last turn_context is near the end
-            lines = f.read().splitlines()
+            pos = f.seek(0, os.SEEK_END)
+            tail = b""
+            while pos > 0:
+                step = min(chunk, pos)
+                pos -= step
+                f.seek(pos)
+                buf = f.read(step) + tail
+                lines = buf.split(b"\n")
+                tail = lines.pop(0) if pos > 0 else b""  # may be a partial line
+                for line in reversed(lines):
+                    if (prof := turn_profile(line)) is not None:
+                        return prof
     except OSError:
         return None
-    for line in reversed(lines):
-        if b'"turn_context"' not in line:
-            continue
-        try:
-            o = json.loads(line)
-        except ValueError:
-            continue
-        if o.get("type") == "turn_context":
-            prof = (o.get("payload") or {}).get("active_permission_profile") or {}
-            return prof.get("id")
     return None
+
+
+def turn_profile(line):
+    """For a turn_context record, its permission profile id ("" if it has none); else None."""
+    if b'"turn_context"' not in line:
+        return None
+    try:
+        o = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(o, dict) or o.get("type") != "turn_context":
+        return None
+    prof = (o.get("payload") or {}).get("active_permission_profile") or {}
+    return prof.get("id") or ""
 
 
 def git_dir(path):
