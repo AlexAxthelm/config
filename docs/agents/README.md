@@ -106,6 +106,38 @@ a publishing token". If one appears when you haven't just asked an agent to publ
 - **A site is blocked:** add it to `allowedDomains` in `claude/settings.json`, then run the
   Codex generator.
 
+## Setting up a new machine
+
+After [MIGRATION.md](../../MIGRATION.md) §B has the repo cloned, `~/.config` added as a
+worktree, `symlink.sh` run from `~/.config`, and the Brewfile installed (it brings `mise`,
+`1password-cli`, `codex`, `jq`, `gh` and Docker Desktop):
+
+1. **1Password app** (Settings → Developer): turn on *Use the SSH agent* and *Integrate with
+   1Password CLI*; set SSH key approval to *Ask approval for each new: request*. Your SSH and
+   signing key (`git/config`'s `signingkey`) and the Secure Note *alexaxthelm-agent App key*
+   (Personal vault; `agent-token` reads it) arrive with the vault. Then `op plugin init gh`
+   for your own `gh` (the shell loads plugins only outside agent sessions).
+2. **Workbench:** install it, give it **Full Disk Access** (agent tabs need it for `op`), and
+   add the projects, including `~/Documents/AlexAxthelm/config` (not `~/.config`). If you set
+   up a second Claude account in Workbench (`~/.claude-personal-2`), rerun
+   `cd ~/.config && ./symlink.sh` so it shares the settings.
+3. **Claude Code:** install it (native installer, `~/.local/bin/claude`). `shell/exports.sh`
+   sets `CLAUDE_CONFIG_DIR=~/.config/claude`, so start it from a new shell or Workbench.
+   Nothing else: settings, hooks and instructions come from the repo.
+4. **Codex:** `codex login`, then write the agent profile:
+   `mise x python@3.12 -- python3 -I ~/.config/codex/agent-permissions.py`
+   (`symlink.sh` already linked `~/.codex/AGENTS.md` and `~/.codex/hooks.json`). If Codex
+   asks whether to trust the hook, allow it. Start conversations fresh: one created before
+   the profile existed keeps Codex's stock profile when resumed (the hook warns about it).
+5. **Docker Desktop** (Settings → Resources → File sharing): share only
+   `~/Documents/AlexAxthelm`, `~/Documents/SPD` and the default temp folders, so containers
+   can't mount `~/.config` or `~/.ssh`.
+6. **GitHub:** nothing per machine. The App is installed on your account; the RMI read token
+   (`GITHUB_TOKEN`) goes in `shell/exports_private.sh` (MIGRATION.md §B).
+7. **Check:** from a new Claude tab and a new Codex tab, run the commands in
+   [internals.md](internals.md#how-to-verify). Also check that writing anywhere under
+   `~/.config` is refused, and that a test commit and reset in a worktree work.
+
 ## Limits and accepted risks
 
 - **"Never merge" is an instruction, not a lock.** The bot token can merge: on PR #3 in

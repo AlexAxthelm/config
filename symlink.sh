@@ -1,11 +1,12 @@
 #! /bin/sh
 # create symlinks for applications that don't support XDG_CONFIG_HOME.
 #
-# This script is meant to be run from the root of the dotfiles repository.
+# Run it from ~/.config (the live worktree), not ~/Documents/AlexAxthelm/config: it links
+# files from the folder it's run in. Safe to rerun.
 
-ln -s $PWD/cspell/cSpell.json $HOME/.cspell.json
-ln -s $PWD/finicky/finicky.js $HOME/.finicky.js
-ln -s $PWD/shell/zsh/zshrc $HOME/.zshrc
+ln -sfn $PWD/cspell/cSpell.json $HOME/.cspell.json
+ln -sfn $PWD/finicky/finicky.js $HOME/.finicky.js
+ln -sfn $PWD/shell/zsh/zshrc $HOME/.zshrc
 # zshenv is the bootstrap (sets XDG_CONFIG_HOME); -f so a manual copy is replaced.
 ln -sf $PWD/shell/zsh/zshenv $HOME/.zshenv
 
@@ -29,6 +30,6 @@ done
 # of bench for Claude agents.
 mkdir -p $HOME/.local/bin
 for f in agent-token git-credential-agent agent-safe; do
-  # Always the main checkout, whose agents/bin is write-protected; never a worktree copy.
+  # Always the live ~/.config, which agents can't write; never a worktree copy.
   ln -sfn "${XDG_CONFIG_HOME:-$HOME/.config}/agents/bin/$f" "$HOME/.local/bin/$f"
 done
