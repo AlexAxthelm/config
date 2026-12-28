@@ -139,8 +139,7 @@
     "GIT_CONFIG_VALUE_7": "ssh://git@github.com/AlexAxthelm/",
     "GIT_CONFIG_KEY_8": "push.autoSetupRemote",
     "GIT_CONFIG_VALUE_8": "false",
-    "GIT_TERMINAL_PROMPT": "0",
-    "npm_config_cache": "~/.cache/agent-npm"
+    "GIT_TERMINAL_PROMPT": "0"
   },
   "attribution": {
     "commit": "",
@@ -153,6 +152,10 @@
           {
             "type": "command",
             "command": "$HOME/.config/claude/hooks/sandbox-git-grants.sh"
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.config/claude/hooks/agent-shell-env.sh"
           }
         ]
       }
