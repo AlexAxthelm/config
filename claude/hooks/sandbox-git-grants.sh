@@ -44,11 +44,15 @@ mkdir -p .claude 2>/dev/null || fail "couldn't create .claude"
 /usr/bin/python3 -I - "$dir/.claude/settings.local.json" "$gd" "$cd_" "$br" "$dir" <<'PY' || fail "the settings writer failed"
 import json, os, sys, tempfile
 path, gd, cd, br, top = sys.argv[1:]
+# Only a missing file starts empty. An unreadable or invalid one fails (and the hook tells
+# the agent), rather than being replaced and losing what else it holds.
 try:
     with open(path) as f:
         cfg = json.load(f)
-except (OSError, ValueError):
+except FileNotFoundError:
     cfg = {}
+if not isinstance(cfg, dict):
+    sys.exit("settings.local.json is not a JSON object")
 fs = cfg.setdefault("sandbox", {}).setdefault("filesystem", {})
 
 allow = [gd, f"{cd}/objects", f"{cd}/packed-refs.lock"]
