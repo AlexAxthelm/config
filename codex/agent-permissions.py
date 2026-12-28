@@ -58,8 +58,9 @@ REQUIRED_DENY = ["~/.ssh", "~/Library", "~/.codex/auth.json"]
 # Files a commit, merge, rebase or cherry-pick writes directly in a checkout's git dir.
 GIT_STATE = ["index", "index.lock", "HEAD", "HEAD.lock", "ORIG_HEAD", "ORIG_HEAD.lock",
              "FETCH_HEAD", "COMMIT_EDITMSG", "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE",
-             "AUTO_MERGE", "AUTO_MERGE.lock", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
-             "SQUASH_MSG", "MERGE_AUTOSTASH", "logs/HEAD", "logs/HEAD.lock", "rebase-merge",
+             "AUTO_MERGE", "AUTO_MERGE.lock", "REBASE_HEAD", "REBASE_HEAD.lock", "CHERRY_PICK_HEAD",
+             "CHERRY_PICK_HEAD.lock", "REVERT_HEAD", "REVERT_HEAD.lock", "SQUASH_MSG",
+             "MERGE_AUTOSTASH", "MERGE_AUTOSTASH.lock", "logs/HEAD", "logs/HEAD.lock", "rebase-merge",
              "rebase-apply", "sequencer", "shallow", "shallow.lock"]
 # Not rr-cache: with rerere.enabled unset, git turns rerere on when rr-cache exists, so an
 # agent could plant resolutions git would reuse in Alex's next merge.
