@@ -161,6 +161,10 @@ Photos, Keychains...).
   `gh` token are in 1Password with approval on every use, and no `gh` login is stored.
 - **The bot email uses the bot *user* id** (`372261628+alexaxthelm-agent[bot]@users.noreply.github.com`),
   not the App id (6342693); that's what GitHub links to the bot account.
+- **Agents have their own npm cache** (`npm_config_cache=~/.cache/agent-npm`, the only
+  extra write grant). `~/.npm` stays read-only to them: npx reuses packages in
+  `~/.npm/_npx` without checking them again, so a writable `~/.npm` would let an agent plant
+  code that runs the next time Alex uses `npx`. Cost: agents start with a cold cache.
 - **Agents read GitHub with the RMI read token** (`GITHUB_TOKEN`, from
   `shell/exports.sh` → `exports_private.sh`): read-only, all RMI repos, expires
   2027-12-17. Reads appear as Alex in GitHub's logs and any agent could copy it, so it must
@@ -223,6 +227,8 @@ ls ~/Library/Caches                     # works
 git var GIT_AUTHOR_IDENT                # works: the bot
 git config --get commit.gpgsign         # works: false
 echo $GIT_CONFIG_COUNT                  # works: 9
+npm config get cache                    # works: ~/.cache/agent-npm
+touch ~/.npm/x                          # fails
 agent-safe bench run ls                 # Claude: refused by agent-safe
 ```
 
@@ -254,9 +260,8 @@ Docker (Claude): `docker run --rm -v ~/.config:/w alpine ls /w` is refused ("not
 - **Docker** and the non-shell channels: see "Outside the sandbox".
 - **Branches and rebase state an agent wrote** can run code: see "How much of `.git`
   agents can write".
-- **`~/.npm` is writable** (npm's cache), so an agent could plant a package in `~/.npm/_npx`
-  that runs the next time Alex uses `npx`. `~/.config/configstore` and `~/.config/op` are
-  readable. Open: Alex to decide.
+- **`~/.config/configstore` and `~/.config/op` are readable** (npm tools and the 1Password
+  CLI keep account details there). Open.
 - **Artifacts can be swapped for symlinks.** An agent can create an artifact, then replace
   the file with a symlink to something it can't read; Workbench reloads the tab and shows
   the target with its Full Disk Access. No wrapper check can stop a swap after the fact;

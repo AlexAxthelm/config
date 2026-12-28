@@ -55,7 +55,7 @@
     },
     "filesystem": {
       "allowWrite": [
-        "~/.npm"
+        "~/.cache/agent-npm"
       ],
       "denyWrite": [
         "~/.config/agents",
@@ -138,7 +138,8 @@
     "GIT_CONFIG_VALUE_7": "ssh://git@github.com/AlexAxthelm/",
     "GIT_CONFIG_KEY_8": "push.autoSetupRemote",
     "GIT_CONFIG_VALUE_8": "false",
-    "GIT_TERMINAL_PROMPT": "0"
+    "GIT_TERMINAL_PROMPT": "0",
+    "npm_config_cache": "~/.cache/agent-npm"
   },
   "attribution": {
     "commit": "",

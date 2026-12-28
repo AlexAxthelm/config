@@ -87,6 +87,9 @@ ENV = {
     # .git/config is read-only for agents, so git can't record an upstream after a push.
     "GIT_CONFIG_KEY_8": "push.autoSetupRemote", "GIT_CONFIG_VALUE_8": "false",
     "GIT_TERMINAL_PROMPT": "0",
+    # Agents get their own npm cache: a writable ~/.npm would let them plant packages that
+    # run the next time Alex uses npx. npm expands the ~.
+    "npm_config_cache": "~/.cache/agent-npm",
 }
 TOP = ("# >>> alexaxthelm-agent top (managed by ~/.config/codex/agent-permissions.py) >>>",
        "# <<< alexaxthelm-agent top <<<")
@@ -168,7 +171,7 @@ def render_tables(repos, features=True):
             for sub in CHECKOUT_READ_ONLY:
                 fs[f"{co}/{sub}"] = "read"
     domains, allow_write, deny_write, deny_read, allow_read = claude_sandbox()
-    for p in allow_write:  # e.g. ~/.npm for the npm cache
+    for p in allow_write:  # e.g. the agents' npm cache
         fs[p] = "write"
     for p in deny_write:  # e.g. the agent helper scripts: readable, never writable
         fs[p] = "read"
