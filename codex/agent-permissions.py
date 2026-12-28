@@ -156,7 +156,9 @@ def strip_block(text, markers):
 
 
 def q(s):
-    return json.dumps(s)  # a JSON string is a valid TOML basic string
+    # A JSON string is a valid TOML basic string, as long as non-ASCII characters stay
+    # literal: TOML has no surrogate-pair escapes, so "\\ud83e\\uddea" would not parse.
+    return json.dumps(s, ensure_ascii=False)
 
 
 def render_tables(repos, features=True):
