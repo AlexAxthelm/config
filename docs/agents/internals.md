@@ -12,7 +12,8 @@ Keep these true when changing anything here.
    The sandbox covers shell commands only; the channels outside it are listed under
    "Outside the sandbox", and Docker is a known exception.
 2. **Alex's involvement is visible.** Alex's commits are signed (Verified on GitHub); the
-   bot's are unsigned and carry no `Co-Authored-By`.
+   bot's are unsigned and name the model(s) that wrote them in `Co-Authored-By` lines, never
+   Alex (AGENTS.md; Claude's built-in `attribution` stays off so it doesn't add its own).
 3. **Publishing is gated.** The bot can only reach repos where the GitHub App is installed
    (AlexAxthelm only), with a token minted after Alex's Touch ID, for one hour. Agents can't
    reach RMI repos for writing at all.

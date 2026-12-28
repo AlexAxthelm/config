@@ -18,7 +18,15 @@ Do the same if a startup message says your setup changed.
 - Commit as you work, in small logical steps, without asking first. A task authorizes the
   commits it needs. "Address points 1–6, each as a separate commit" means six commits and no
   check-ins in between.
-- No `Co-Authored-By` trailer. I'm not a co-author of work I haven't reviewed.
+- End every commit message with a `Co-Authored-By` line for each model that wrote the change,
+  so it's clear which model did the work. Never add me: I'm not a co-author of work I haven't
+  reviewed.
+  - Claude: your model's name, e.g. `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+  - Codex: `Co-Authored-By: Codex <model id> <noreply@openai.com>`, e.g. `Codex gpt-6.3-astra`.
+    Take the id from `.payload.model` in the last `turn_context` record of your transcript
+    (`${CODEX_HOME:-~/.codex}/sessions/**/*-$CODEX_THREAD_ID.jsonl`), not from config.toml,
+    which can differ. If you can't find it, write the id you believe and say so in your
+    summary.
 - You may amend, fix up or rebase your own commits until they're pushed. After that, ask first.
 - When you're done, hand back a short summary, the commit list, how to review it locally, and
   anything you weren't sure about.
